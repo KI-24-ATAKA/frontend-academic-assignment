@@ -1,202 +1,203 @@
 <!doctype html>
 <html lang="ru">
   <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Интерактивный расчёт заказа — практическая работа по JavaScript в браузере"
-    >
-    <title>Расчёт заказа</title>
-    <link rel="stylesheet" href="./css/base.css">
+      content="Учебный каталог из локальных данных для модуля Browser"
+    />
+    <title>DeskLab — каталог рабочего места</title>
+    <link rel="stylesheet" href="./css/base.css" />
+    <script type="module" src="./src/app.js"></script>
   </head>
   <body>
-    <main class="page-shell">
-      <header class="page-header">
-        <p class="eyebrow">Browser · задание 3.1</p>
-        <h1>Рассчитайте заказ</h1>
-        <p class="page-header__description">
-          Форма собирает данные, JavaScript рассчитывает заказ, а DOM показывает
-          результат без перезагрузки страницы.
-        </p>
-      </header>
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a class="brand" href="/" aria-label="DeskLab — на главную">
+          <span class="brand__mark" aria-hidden="true">D</span>
+          <span>DeskLab</span>
+        </a>
+        <span class="module-label">Browser practice · 3.2</span>
+      </div>
+    </header>
 
-      <section class="calculator" aria-label="Расчёт заказа">
-        <form class="order-form" data-order-form>
-          <div class="order-form__heading">
-            <div>
-              <p class="section-kicker">Параметры</p>
-              <h2>Данные заказа</h2>
-            </div>
-            <span class="order-form__step">1 / 2</span>
-          </div>
-
-          <div class="form-grid">
-            <label class="form-field">
-              <span class="form-field__label">Цена одного товара</span>
-              <span class="form-field__control-wrap">
-                <input
-                  class="form-field__control"
-                  name="price"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value="1499.90"
-                  inputmode="decimal"
-                  required
-                >
-                <span class="form-field__suffix" aria-hidden="true">₽</span>
-              </span>
-            </label>
-
-            <label class="form-field">
-              <span class="form-field__label">Количество</span>
-              <input
-                class="form-field__control"
-                name="quantity"
-                type="number"
-                min="1"
-                step="1"
-                value="3"
-                inputmode="numeric"
-                required
-              >
-            </label>
-          </div>
-
-          <fieldset class="delivery-options">
-            <legend>Способ получения</legend>
-
-            <label class="delivery-card">
-              <input
-                class="delivery-card__control"
-                name="deliveryType"
-                type="radio"
-                value="pickup"
-                required
-              >
-              <span class="delivery-card__body">
-                <span class="delivery-card__title">Самовывоз</span>
-                <span class="delivery-card__description">Всегда бесплатно</span>
-              </span>
-              <span class="delivery-card__price">0 ₽</span>
-            </label>
-
-            <label class="delivery-card">
-              <input
-                class="delivery-card__control"
-                name="deliveryType"
-                type="radio"
-                value="courier"
-                checked
-                required
-              >
-              <span class="delivery-card__body">
-                <span class="delivery-card__title">Курьер</span>
-                <span class="delivery-card__description">
-                  Бесплатно после скидки от 3 000 ₽
-                </span>
-              </span>
-              <span class="delivery-card__price">300 ₽</span>
-            </label>
-          </fieldset>
-
-          <label class="form-field">
-            <span class="form-field__label">Промокод</span>
-            <input
-              class="form-field__control"
-              name="promoCode"
-              type="text"
-              value="STUDENT10"
-              placeholder="Например, STUDENT10"
-              autocomplete="off"
-            >
-            <span class="form-field__hint">
-              Для проверки используйте STUDENT10 или SALE20.
-            </span>
-          </label>
-
-          <div class="order-form__actions">
-            <button class="button button--primary" type="submit">
-              Рассчитать
-            </button>
-            <button class="button button--secondary" type="reset">
-              Очистить
-            </button>
-          </div>
-        </form>
-
-        <section
-          class="receipt"
-          data-result-panel
-          data-state="idle"
-          aria-labelledby="receipt-title"
-        >
-          <div class="receipt__heading">
-            <div>
-              <p class="section-kicker section-kicker--light">Результат</p>
-              <h2 id="receipt-title">Ваш заказ</h2>
-            </div>
-            <span class="receipt__step">2 / 2</span>
-          </div>
-
-          <div class="receipt__view receipt__view--idle" data-result-idle>
-            <div class="receipt__icon" aria-hidden="true">→</div>
-            <p class="receipt__lead">Расчёт ещё не выполнен</p>
-            <p class="receipt__muted">
-              Заполните форму и нажмите «Рассчитать». Страница обновит только этот
-              блок.
+    <main>
+      <section class="hero">
+        <div class="container hero__inner">
+          <div class="hero__content">
+            <p class="eyebrow">Данные становятся интерфейсом</p>
+            <h1 class="hero__title">Соберите удобное рабочее место</h1>
+            <p class="hero__text">
+              Ищите технику по названию, бренду и тегам. Фильтры работают
+              полностью в браузере на знакомом массиве товаров.
             </p>
           </div>
-
-          <div class="receipt__view" data-result-success hidden>
-            <p class="receipt__lead">Расчёт готов</p>
-
-            <dl class="receipt-list">
-              <div class="receipt-list__row">
-                <dt>Товары</dt>
-                <dd><output data-subtotal>—</output></dd>
-              </div>
-              <div class="receipt-list__row">
-                <dt>Скидка</dt>
-                <dd><output data-discount>—</output></dd>
-              </div>
-              <div class="receipt-list__row">
-                <dt>Доставка</dt>
-                <dd><output data-delivery>—</output></dd>
-              </div>
-            </dl>
-
-            <div class="receipt-total">
-              <span>Итого</span>
-              <strong><output data-total>—</output></strong>
-            </div>
-
-            <p class="receipt__note">Оплата производится после подтверждения.</p>
+          <div class="hero__badge" aria-label="Локальный источник данных">
+            <span class="hero__badge-dot" aria-hidden="true"></span>
+            Local data
           </div>
-
-          <div class="receipt__view receipt__view--error" data-result-error hidden>
-            <div class="receipt__icon" aria-hidden="true">!</div>
-            <p class="receipt__lead">Не удалось рассчитать заказ</p>
-            <p class="receipt__muted">
-              Проверьте значения формы и попробуйте ещё раз.
-            </p>
-          </div>
-
-          <p
-            class="visually-hidden"
-            data-status
-            role="status"
-            aria-live="polite"
-          ></p>
-        </section>
+        </div>
       </section>
 
-      <footer class="page-footer">
-        <p>Логика расчёта отделена от DOM и повторно используется из модуля 2.</p>
-      </footer>
+      <section class="controls-section" aria-labelledby="filters-title">
+        <div class="container">
+          <div class="controls-card">
+            <div class="controls-card__heading">
+              <div>
+                <p class="section-kicker">Параметры каталога</p>
+                <h2 class="section-title" id="filters-title">Найдите своё устройство</h2>
+              </div>
+              <button class="reset-button" id="reset-filters" type="button">
+                Сбросить фильтры
+              </button>
+            </div>
+
+            <form class="filters" id="catalog-filters" role="search">
+              <div class="form-field form-field--search">
+                <label class="form-field__label" for="catalog-query">Поиск</label>
+                <div class="search-control">
+                  <svg
+                    class="search-control__icon"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="m21 21-4.35-4.35m2.35-5.15a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                  <input
+                    class="form-control form-control--search"
+                    id="catalog-query"
+                    name="query"
+                    type="search"
+                    autocomplete="off"
+                    placeholder="Например, wireless compact"
+                  />
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label class="form-field__label" for="catalog-category">Категория</label>
+                <select
+                  class="form-control"
+                  id="catalog-category"
+                  name="category"
+                >
+                  <option value="all">Все категории</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label class="form-field__label" for="catalog-sort">Сортировка</label>
+                <select class="form-control" id="catalog-sort" name="sort">
+                  <option value="default">По умолчанию</option>
+                  <option value="price-asc">Сначала дешевле</option>
+                  <option value="price-desc">Сначала дороже</option>
+                  <option value="rating-desc">По рейтингу</option>
+                  <option value="title-asc">По названию</option>
+                </select>
+              </div>
+
+              <label class="stock-filter" for="only-in-stock">
+                <input
+                  class="stock-filter__control"
+                  id="only-in-stock"
+                  name="onlyInStock"
+                  type="checkbox"
+                  value="true"
+                />
+                <span class="stock-filter__switch" aria-hidden="true"></span>
+                <span>
+                  <span class="stock-filter__title">Только в наличии</span>
+                  <span class="stock-filter__hint">Скрыть недоступные позиции</span>
+                </span>
+              </label>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section class="catalog-section" aria-labelledby="catalog-title">
+        <div class="container">
+          <div class="catalog-heading">
+            <div>
+              <p class="section-kicker">Подборка</p>
+              <h2 class="section-title" id="catalog-title">Товары для рабочего места</h2>
+            </div>
+
+            <dl class="catalog-summary" role="status" aria-live="polite">
+              <div class="catalog-summary__item">
+                <dt>Найдено</dt>
+                <dd id="summary-count">—</dd>
+              </div>
+              <div class="catalog-summary__item">
+                <dt>В наличии</dt>
+                <dd id="summary-in-stock">—</dd>
+              </div>
+              <div class="catalog-summary__item">
+                <dt>Средний рейтинг</dt>
+                <dd id="summary-rating">—</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="catalog-grid" id="catalog-grid"></div>
+
+          <div class="empty-state" id="empty-state" hidden>
+            <span class="empty-state__icon" aria-hidden="true">⌕</span>
+            <h3 class="empty-state__title">Ничего не найдено</h3>
+            <p class="empty-state__text">
+              Измените поисковый запрос, категорию или отключите фильтр наличия.
+            </p>
+          </div>
+        </div>
+      </section>
     </main>
 
-    <script type="module" src="./src/main.js"></script>
+    <template id="product-card-template">
+      <article class="product-card">
+        <div class="product-card__visual">
+          <span class="product-card__icon" data-field="icon" aria-hidden="true"></span>
+          <span class="product-card__brand" data-field="brand"></span>
+        </div>
+
+        <div class="product-card__body">
+          <p class="product-card__category" data-field="category"></p>
+          <h3 class="product-card__title" data-field="title"></h3>
+
+          <ul class="product-card__tags" data-field="tags" aria-label="Характеристики"></ul>
+
+          <div class="product-card__meta">
+            <span class="product-card__rating">
+              <span aria-hidden="true">★</span>
+              <span data-field="rating"></span>
+            </span>
+            <span class="product-card__stock" data-field="stock"></span>
+          </div>
+
+          <p class="product-card__price" data-field="price"></p>
+        </div>
+      </article>
+    </template>
+
+    <footer class="site-footer">
+      <div class="container site-footer__inner">
+        <p>Модуль 3 · JavaScript в браузере</p>
+        <p>DOM · Template · Events · Local data</p>
+      </div>
+    </footer>
+
+    <noscript>
+      <p class="noscript-message">
+        Для выполнения задания необходимо включить JavaScript.
+      </p>
+    </noscript>
   </body>
 </html>

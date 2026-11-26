@@ -1,7 +1,6 @@
 {
-  "name": "frontend-module-3-task-1",
+  "name": "frontend-module-3-task-2",
   "private": true,
-  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "start": "node server.mjs"
