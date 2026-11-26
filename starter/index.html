@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta
+      name="description"
+      content="Интерактивный расчёт заказа — практическая работа по JavaScript в браузере"
+    >
+    <title>Расчёт заказа</title>
+    <link rel="stylesheet" href="./css/base.css">
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="page-header">
+        <p class="eyebrow">Browser · задание 3.1</p>
+        <h1>Рассчитайте заказ</h1>
+        <p class="page-header__description">
+          Форма собирает данные, JavaScript рассчитывает заказ, а DOM показывает
+          результат без перезагрузки страницы.
+        </p>
+      </header>
+
+      <section class="calculator" aria-label="Расчёт заказа">
+        <form class="order-form" data-order-form>
+          <div class="order-form__heading">
+            <div>
+              <p class="section-kicker">Параметры</p>
+              <h2>Данные заказа</h2>
+            </div>
+            <span class="order-form__step">1 / 2</span>
+          </div>
+
+          <div class="form-grid">
+            <label class="form-field">
+              <span class="form-field__label">Цена одного товара</span>
+              <span class="form-field__control-wrap">
+                <input
+                  class="form-field__control"
+                  name="price"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value="1499.90"
+                  inputmode="decimal"
+                  required
+                >
+                <span class="form-field__suffix" aria-hidden="true">₽</span>
+              </span>
+            </label>
+
+            <label class="form-field">
+              <span class="form-field__label">Количество</span>
+              <input
+                class="form-field__control"
+                name="quantity"
+                type="number"
+                min="1"
+                step="1"
+                value="3"
+                inputmode="numeric"
+                required
+              >
+            </label>
+          </div>
+
+          <fieldset class="delivery-options">
+            <legend>Способ получения</legend>
+
+            <label class="delivery-card">
+              <input
+                class="delivery-card__control"
+                name="deliveryType"
+                type="radio"
+                value="pickup"
+                required
+              >
+              <span class="delivery-card__body">
+                <span class="delivery-card__title">Самовывоз</span>
+                <span class="delivery-card__description">Всегда бесплатно</span>
+              </span>
+              <span class="delivery-card__price">0 ₽</span>
+            </label>
+
+            <label class="delivery-card">
+              <input
+                class="delivery-card__control"
+                name="deliveryType"
+                type="radio"
+                value="courier"
+                checked
+                required
+              >
+              <span class="delivery-card__body">
+                <span class="delivery-card__title">Курьер</span>
+                <span class="delivery-card__description">
+                  Бесплатно после скидки от 3 000 ₽
+                </span>
+              </span>
+              <span class="delivery-card__price">300 ₽</span>
+            </label>
+          </fieldset>
+
+          <label class="form-field">
+            <span class="form-field__label">Промокод</span>
+            <input
+              class="form-field__control"
+              name="promoCode"
+              type="text"
+              value="STUDENT10"
+              placeholder="Например, STUDENT10"
+              autocomplete="off"
+            >
+            <span class="form-field__hint">
+              Для проверки используйте STUDENT10 или SALE20.
+            </span>
+          </label>
+
+          <div class="order-form__actions">
+            <button class="button button--primary" type="submit">
+              Рассчитать
+            </button>
+            <button class="button button--secondary" type="reset">
+              Очистить
+            </button>
+          </div>
+        </form>
+
+        <section
+          class="receipt"
+          data-result-panel
+          data-state="idle"
+          aria-labelledby="receipt-title"
+        >
+          <div class="receipt__heading">
+            <div>
+              <p class="section-kicker section-kicker--light">Результат</p>
+              <h2 id="receipt-title">Ваш заказ</h2>
+            </div>
+            <span class="receipt__step">2 / 2</span>
+          </div>
+
+          <div class="receipt__view receipt__view--idle" data-result-idle>
+            <div class="receipt__icon" aria-hidden="true">→</div>
+            <p class="receipt__lead">Расчёт ещё не выполнен</p>
+            <p class="receipt__muted">
+              Заполните форму и нажмите «Рассчитать». Страница обновит только этот
+              блок.
+            </p>
+          </div>
+
+          <div class="receipt__view" data-result-success hidden>
+            <p class="receipt__lead">Расчёт готов</p>
+
+            <dl class="receipt-list">
+              <div class="receipt-list__row">
+                <dt>Товары</dt>
+                <dd><output data-subtotal>—</output></dd>
+              </div>
+              <div class="receipt-list__row">
+                <dt>Скидка</dt>
+                <dd><output data-discount>—</output></dd>
+              </div>
+              <div class="receipt-list__row">
+                <dt>Доставка</dt>
+                <dd><output data-delivery>—</output></dd>
+              </div>
+            </dl>
+
+            <div class="receipt-total">
+              <span>Итого</span>
+              <strong><output data-total>—</output></strong>
+            </div>
+
+            <p class="receipt__note">Оплата производится после подтверждения.</p>
+          </div>
+
+          <div class="receipt__view receipt__view--error" data-result-error hidden>
+            <div class="receipt__icon" aria-hidden="true">!</div>
+            <p class="receipt__lead">Не удалось рассчитать заказ</p>
+            <p class="receipt__muted">
+              Проверьте значения формы и попробуйте ещё раз.
+            </p>
+          </div>
+
+          <p
+            class="visually-hidden"
+            data-status
+            role="status"
+            aria-live="polite"
+          ></p>
+        </section>
+      </section>
+
+      <footer class="page-footer">
+        <p>Логика расчёта отделена от DOM и повторно используется из модуля 2.</p>
+      </footer>
+    </main>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
