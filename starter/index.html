@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Учебный локальный каталог с корзиной и JavaScript-состоянием"
+      content="Учебный каталог: состояние фильтров в URL и корзина в localStorage"
     />
-    <title>DeskLab — каталог и корзина</title>
+    <title>DeskLab — URL и сохранённое состояние</title>
     <link rel="stylesheet" href="./css/base.css" />
     <script type="module" src="./src/app.js"></script>
   </head>
@@ -20,7 +20,7 @@
         </a>
 
         <div class="header-meta">
-          <span class="module-label">Browser practice · 3.3</span>
+          <span class="module-label">Browser practice · 3.4</span>
           <span class="header-cart" aria-label="Товаров в корзине">
             <span aria-hidden="true">⌑</span>
             <span id="header-cart-count">—</span>
@@ -33,17 +33,46 @@
       <section class="hero">
         <div class="container hero__inner">
           <div class="hero__content">
-            <p class="eyebrow">События изменяют состояние</p>
-            <h1 class="hero__title">Соберите комплект и управляйте корзиной</h1>
+            <p class="eyebrow">Состояние выходит за пределы страницы</p>
+            <h1 class="hero__title">Сохраните подборку в ссылке</h1>
             <p class="hero__text">
-              Каталог уже умеет искать и сортировать товары. Теперь действия
-              пользователя изменяют JavaScript-состояние, а интерфейс заново
-              отображает его результат.
+              Фильтры становятся частью URL, кнопки Back и Forward возвращают
+              предыдущую подборку, а корзина восстанавливается после
+              перезагрузки страницы.
             </p>
           </div>
           <div class="hero__badge" aria-label="Локальное состояние">
             <span class="hero__badge-dot" aria-hidden="true"></span>
-            State driven UI
+            URL · History · Storage
+          </div>
+        </div>
+      </section>
+
+
+      <section class="persistence-section" aria-labelledby="persistence-title">
+        <div class="container">
+          <div class="persistence-card">
+            <div class="persistence-card__copy">
+              <p class="section-kicker">Состояние вне DOM</p>
+              <h2 class="section-title" id="persistence-title">
+                Ссылкой можно поделиться, корзина остаётся в браузере
+              </h2>
+              <p class="persistence-card__text">
+                Поиск, категория, наличие и сортировка записываются в URL.
+                Корзина хранится отдельно и не попадает в общую ссылку.
+              </p>
+            </div>
+
+            <dl class="persistence-card__facts">
+              <div class="persistence-card__fact">
+                <dt>Текущая ссылка</dt>
+                <dd><code id="share-path">/</code></dd>
+              </div>
+              <div class="persistence-card__fact">
+                <dt>Корзина в localStorage</dt>
+                <dd id="storage-status">—</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </section>
@@ -309,7 +338,7 @@
     <footer class="site-footer">
       <div class="container site-footer__inner">
         <p>Модуль 3 · JavaScript в браузере</p>
-        <p>State · Event delegation · Derived UI</p>
+        <p>URLSearchParams · History API · localStorage</p>
       </div>
     </footer>
 

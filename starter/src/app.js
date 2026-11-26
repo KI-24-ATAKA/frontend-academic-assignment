@@ -7,6 +7,16 @@ import {
   removeItem,
 } from "./cart.js";
 import { products } from "./products.js";
+import {
+  CART_STORAGE_KEY,
+  readCartFromStorage,
+  writeCartToStorage,
+} from "./storage.js";
+import {
+  DEFAULT_FILTERS,
+  readFiltersFromUrl,
+  writeFiltersToHistory,
+} from "./url-state.js";
 
 const CATEGORY_META = {
   keyboards: { label: "Клавиатуры", icon: "⌨" },
@@ -16,11 +26,22 @@ const CATEGORY_META = {
   cameras: { label: "Камеры", icon: "◎" },
 };
 
-const DEFAULT_FILTERS = {
-  query: "",
-  category: "all",
-  onlyInStock: false,
-  sort: "default",
+const INITIAL_CART = {
+  items: [
+    {
+      productId: 1,
+      title: "Механическая клавиатура KeyPro 75",
+      price: 8990,
+      quantity: 1,
+    },
+    {
+      productId: 4,
+      title: "Мышь QuietClick",
+      price: 2290,
+      quantity: 2,
+    },
+  ],
+  promoCode: null,
 };
 
 const moneyFormatter = new Intl.NumberFormat("ru-RU", {
@@ -40,6 +61,8 @@ const ui = {
   onlyInStock: document.querySelector("#only-in-stock"),
   sort: document.querySelector("#catalog-sort"),
   resetFilters: document.querySelector("#reset-filters"),
+  sharePath: document.querySelector("#share-path"),
+  storageStatus: document.querySelector("#storage-status"),
   grid: document.querySelector("#catalog-grid"),
   catalogEmpty: document.querySelector("#empty-state"),
   catalogCount: document.querySelector("#summary-count"),
@@ -59,25 +82,11 @@ const ui = {
   liveStatus: document.querySelector("#cart-live-status"),
 };
 
+const availableCategories = getAvailableCategories(products);
+
 let state = {
   filters: { ...DEFAULT_FILTERS },
-  cart: {
-    items: [
-      {
-        productId: 1,
-        title: "Механическая клавиатура KeyPro 75",
-        price: 8990,
-        quantity: 1,
-      },
-      {
-        productId: 4,
-        title: "Мышь QuietClick",
-        price: 2290,
-        quantity: 2,
-      },
-    ],
-    promoCode: null,
-  },
+  cart: { items: [], promoCode: null },
 };
 
 function formatMoney(value) {
@@ -102,7 +111,7 @@ function createTag(tag) {
   return item;
 }
 
-// ПЕРЕНОС из 3.2: readCatalogOptions() — без изменений.
+// ПЕРЕНОС из 3.3: readCatalogOptions() — без изменений.
 function readCatalogOptions() {
   return {
     query: ui.search.value.trim(),
@@ -112,8 +121,16 @@ function readCatalogOptions() {
   };
 }
 
-// ПЕРЕНОС из 3.2: createProductCard() — с доработкой.
-// Новый параметр cart и кнопка «В корзину» описаны в TASK.md, шаг 0.
+function syncFilterControls(filters) {
+  // TODO: перенесите filters в значения input, select и checkbox.
+  // Эта функция особенно нужна после загрузки страницы и события popstate.
+  ui.search.value = filters.query;
+  ui.category.value = filters.category;
+  ui.onlyInStock.checked = filters.onlyInStock;
+  ui.sort.value = filters.sort;
+}
+
+// ПЕРЕНОС из 3.3: createProductCard() — без изменений.
 function createProductCard(product, cart) {
   const card = productTemplate.content.firstElementChild.cloneNode(true);
 
@@ -162,27 +179,24 @@ function createProductCard(product, cart) {
   return card;
 }
 
-// ПЕРЕНОС из 3.2: renderSummary() → новое имя renderCatalogSummary().
-// Поля ui переименованы: catalogCount, catalogInStock, catalogRating.
+// ПЕРЕНОС из 3.3: renderCatalogSummary() — без изменений.
 function renderCatalogSummary(summary) {
   ui.catalogCount.textContent = summary.count;
   ui.catalogInStock.textContent = summary.inStockCount;
   ui.catalogRating.textContent = summary.averageRating.toFixed(1);
 }
 
-// ПЕРЕНОС из 3.2: renderCatalog() — с доработкой.
-// Новый параметр cart передаётся в createProductCard(); ui.empty → ui.catalogEmpty.
+// ПЕРЕНОС из 3.3: renderCatalog() — без изменений.
 function renderCatalog(items, cart) {
   const cards = items.map((product) => createProductCard(product, cart));
   ui.grid.replaceChildren(...cards);
   ui.catalogEmpty.hidden = items.length > 0;
 }
 
+// ПЕРЕНОС из 3.3: createCartItem() — без изменений.
 function createCartItem(cartItem) {
   const element = cartItemTemplate.content.firstElementChild.cloneNode(true);
 
-  // TODO: заполните data-product-id и поля позиции корзины.
-  // Подсказка: стоимость строки равна cartItem.price * cartItem.quantity.
   element.dataset.productId = cartItem.productId;
 
   const fields = {
@@ -213,9 +227,8 @@ function createCartItem(cartItem) {
   return element;
 }
 
+// ПЕРЕНОС из 3.3: renderCart() — без изменений.
 function renderCart(cart) {
-  // TODO: получите getCartSummary(cart), создайте элементы списка,
-  // переключите empty state и заполните суммы.
   const summary = getCartSummary(cart);
   const items = cart.items.map(createCartItem);
 
@@ -241,11 +254,34 @@ function renderCart(cart) {
   }
 }
 
+function renderPersistenceInfo() {
+  const path = `${window.location.pathname}${window.location.search}`;
+  const cartSummary = getCartSummary(state.cart);
+
+  ui.sharePath.textContent = path || "/";
+  ui.sharePath.title = window.location.href;
+  ui.storageStatus.textContent =
+    cartSummary.itemsCount === 0
+      ? `Пустая корзина · ${CART_STORAGE_KEY}`
+      : `${cartSummary.itemsCount} шт. сохранено · ${CART_STORAGE_KEY}`;
+}
+
 function announce(message) {
   ui.liveStatus.textContent = "";
   requestAnimationFrame(() => {
     ui.liveStatus.textContent = message;
   });
+}
+
+function commitFilters(nextFilters, historyMode) {
+  state = {
+    ...state,
+    filters: nextFilters,
+  };
+
+  syncFilterControls(state.filters);
+  writeFiltersToHistory(state.filters, historyMode);
+  render();
 }
 
 function commitCart(nextCart, message) {
@@ -254,6 +290,8 @@ function commitCart(nextCart, message) {
     cart: nextCart,
   };
 
+  // TODO: сохраните следующую корзину через writeCartToStorage().
+  writeCartToStorage(state.cart);
   render();
   announce(message);
 }
@@ -264,29 +302,43 @@ function render() {
   renderCatalogSummary(result.summary);
   renderCatalog(result.items, state.cart);
   renderCart(state.cart);
+  renderPersistenceInfo();
 }
 
-function handleFiltersChange() {
-  state = {
-    ...state,
-    filters: readCatalogOptions(),
-  };
+function handleSearchInput() {
+  commitFilters(readCatalogOptions(), "replace");
+}
 
-  render();
+function handleDiscreteFilterChange() {
+  // TODO: дискретный выбор должен создавать отдельную запись истории.
+  commitFilters(readCatalogOptions(), "push");
 }
 
 function handleResetFilters() {
   filtersForm.reset();
-  state = {
-    ...state,
-    filters: { ...DEFAULT_FILTERS },
-  };
-  render();
+
+  // TODO: сброс должен записать отдельное осмысленное состояние истории.
+  commitFilters({ ...DEFAULT_FILTERS }, "push");
 }
 
+function handlePopState() {
+  // TODO: URL уже изменился. Прочитайте его, обновите state.filters,
+  // синхронизируйте элементы формы и вызовите render().
+  const url = new URL(window.location.href);
+  const filters = readFiltersFromUrl(url, availableCategories);
+
+  state = {
+    ...state,
+    filters,
+  };
+
+  syncFilterControls(state.filters);
+  render();
+  announce("Состояние восстановлено из истории");
+}
+
+// ПЕРЕНОС из 3.3: handleCatalogClick() — без изменений.
 function handleCatalogClick(event) {
-  // TODO: найдите кнопку add-to-cart, productId и товар.
-  // Затем получите nextCart через addItem() и вызовите commitCart().
   if (!(event.target instanceof Element)) {
     return;
   }
@@ -311,9 +363,8 @@ function handleCatalogClick(event) {
   commitCart(nextCart, `Добавлено: ${product.title}`);
 }
 
+// ПЕРЕНОС из 3.3: handleCartClick() — без изменений.
 function handleCartClick(event) {
-  // TODO: определите increase, decrease или remove.
-  // Состояние quantity берите из state.cart, а не из DOM.
   if (!(event.target instanceof Element)) {
     return;
   }
@@ -354,11 +405,10 @@ function handleCartClick(event) {
   }
 }
 
+// ПЕРЕНОС из 3.3: handlePromoSubmit() — без изменений.
 function handlePromoSubmit(event) {
   event.preventDefault();
 
-  // TODO: FormData → Object.fromEntries() → applyPromoCode().
-  // После commitCart() заполните ui.promoMessage и data-state.
   const formData = new FormData(promoForm);
   const values = Object.fromEntries(formData);
   const nextCart = applyPromoCode(state.cart, values.promoCode);
@@ -374,8 +424,8 @@ function handlePromoSubmit(event) {
   }
 }
 
+// ПЕРЕНОС из 3.3: handleClearCart() — без изменений.
 function handleClearCart() {
-  // TODO: создайте пустую cart, сбросьте promoForm и сообщение.
   const nextCart = {
     items: [],
     promoCode: null,
@@ -388,25 +438,38 @@ function handleClearCart() {
   ui.promoMessage.dataset.state = "";
 }
 
-renderCategoryOptions(getAvailableCategories(products));
+renderCategoryOptions(availableCategories);
+
+state = {
+  filters: readFiltersFromUrl(
+    new URL(window.location.href),
+    availableCategories,
+  ),
+  cart: readCartFromStorage(INITIAL_CART, products),
+};
+
+// TODO: синхронизируйте форму с прочитанными фильтрами.
+syncFilterControls(state.filters);
+
+// После реализации эти вызовы канонизируют URL и сохранят fallback-cart.
+writeFiltersToHistory(state.filters, "replace");
+writeCartToStorage(state.cart);
 
 filtersForm.addEventListener("submit", (event) => {
   event.preventDefault();
 });
-
-// ПЕРЕНОС из 3.2: пять listeners фильтров.
-// Вместо updateCatalog() используйте готовую handleFiltersChange(),
-// кнопка сброса теперь называется ui.resetFilters.
-ui.search.addEventListener("input", handleFiltersChange);
-ui.category.addEventListener("change", handleFiltersChange);
-ui.sort.addEventListener("change", handleFiltersChange);
-ui.onlyInStock.addEventListener("change", handleFiltersChange);
+ui.search.addEventListener("input", handleSearchInput);
+ui.category.addEventListener("change", handleDiscreteFilterChange);
+ui.onlyInStock.addEventListener("change", handleDiscreteFilterChange);
+ui.sort.addEventListener("change", handleDiscreteFilterChange);
 ui.resetFilters.addEventListener("click", handleResetFilters);
 
-// TODO: подключите четыре listener для каталога, корзины, промокода и очистки.
+// ПЕРЕНОС из 3.3: четыре listeners каталога, корзины, промокода и очистки.
 ui.grid.addEventListener("click", handleCatalogClick);
 ui.cartList.addEventListener("click", handleCartClick);
 promoForm.addEventListener("submit", handlePromoSubmit);
 ui.clearCart.addEventListener("click", handleClearCart);
+
+window.addEventListener("popstate", handlePopState);
 
 render();
