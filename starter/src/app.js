@@ -1,4 +1,11 @@
 import { getAvailableCategories, selectProducts } from "./catalog.js";
+import {
+  addItem,
+  applyPromoCode,
+  changeQuantity,
+  getCartSummary,
+  removeItem,
+} from "./cart.js";
 import { products } from "./products.js";
 
 const CATEGORY_META = {
@@ -9,6 +16,13 @@ const CATEGORY_META = {
   cameras: { label: "Камеры", icon: "◎" },
 };
 
+const DEFAULT_FILTERS = {
+  query: "",
+  category: "all",
+  onlyInStock: false,
+  sort: "default",
+};
+
 const moneyFormatter = new Intl.NumberFormat("ru-RU", {
   style: "currency",
   currency: "RUB",
@@ -16,28 +30,60 @@ const moneyFormatter = new Intl.NumberFormat("ru-RU", {
 });
 
 const filtersForm = document.querySelector("#catalog-filters");
+const promoForm = document.querySelector("#promo-form");
 const productTemplate = document.querySelector("#product-card-template");
+const cartItemTemplate = document.querySelector("#cart-item-template");
 
-// Основные элементы страницы уже найдены. В этой работе вы будете
-// создавать карточки и обновлять содержимое этих элементов.
 const ui = {
   search: document.querySelector("#catalog-query"),
   category: document.querySelector("#catalog-category"),
   onlyInStock: document.querySelector("#only-in-stock"),
   sort: document.querySelector("#catalog-sort"),
-  resetButton: document.querySelector("#reset-filters"),
+  resetFilters: document.querySelector("#reset-filters"),
   grid: document.querySelector("#catalog-grid"),
-  empty: document.querySelector("#empty-state"),
-  count: document.querySelector("#summary-count"),
-  inStock: document.querySelector("#summary-in-stock"),
-  averageRating: document.querySelector("#summary-rating"),
+  catalogEmpty: document.querySelector("#empty-state"),
+  catalogCount: document.querySelector("#summary-count"),
+  catalogInStock: document.querySelector("#summary-in-stock"),
+  catalogRating: document.querySelector("#summary-rating"),
+  headerCartCount: document.querySelector("#header-cart-count"),
+  cartItemsCount: document.querySelector("#cart-items-count"),
+  cartList: document.querySelector("#cart-list"),
+  cartEmpty: document.querySelector("#cart-empty"),
+  cartSubtotal: document.querySelector("#cart-subtotal"),
+  cartDiscountRow: document.querySelector("#cart-discount-row"),
+  cartDiscount: document.querySelector("#cart-discount"),
+  cartTotal: document.querySelector("#cart-total"),
+  promoCurrent: document.querySelector("#promo-current"),
+  promoMessage: document.querySelector("#promo-message"),
+  clearCart: document.querySelector("#clear-cart"),
+  liveStatus: document.querySelector("#cart-live-status"),
+};
+
+let state = {
+  filters: { ...DEFAULT_FILTERS },
+  cart: {
+    items: [
+      {
+        productId: 1,
+        title: "Механическая клавиатура KeyPro 75",
+        price: 8990,
+        quantity: 1,
+      },
+      {
+        productId: 4,
+        title: "Мышь QuietClick",
+        price: 2290,
+        quantity: 2,
+      },
+    ],
+    promoCode: null,
+  },
 };
 
 function formatMoney(value) {
   return moneyFormatter.format(value);
 }
 
-// Эта функция готова: она создаёт option для каждой категории из данных.
 function renderCategoryOptions(categories) {
   const options = categories.map((category) => {
     const option = document.createElement("option");
@@ -49,7 +95,6 @@ function renderCategoryOptions(categories) {
   ui.category.append(...options);
 }
 
-// Эта функция готова: она создаёт один элемент списка тегов.
 function createTag(tag) {
   const item = document.createElement("li");
   item.className = "product-card__tag";
@@ -57,124 +102,311 @@ function createTag(tag) {
   return item;
 }
 
+// ПЕРЕНОС из 3.2: readCatalogOptions() — без изменений.
 function readCatalogOptions() {
-  // ШАГ 5.
-  // Создайте FormData и верните query, category, onlyInStock и sort.
-  const formData = new FormData(filtersForm);
-  const values = Object.fromEntries(formData);
-
   return {
-    query: values.query ?? "",
-    category: values.category ?? "all",
-    onlyInStock: formData.has("onlyInStock"),
-    sort: values.sort ?? "default",
+    query: ui.search.value.trim(),
+    category: ui.category.value,
+    onlyInStock: ui.onlyInStock.checked,
+    sort: ui.sort.value,
   };
 }
 
-function createProductCard(product) {
-  // ШАГ 2.
+// ПЕРЕНОС из 3.2: createProductCard() — с доработкой.
+// Новый параметр cart и кнопка «В корзину» описаны в TASK.md, шаг 0.
+function createProductCard(product, cart) {
   const card = productTemplate.content.firstElementChild.cloneNode(true);
 
   const fields = {
     icon: card.querySelector('[data-field="icon"]'),
-    category: card.querySelector('[data-field="category"]'),
     brand: card.querySelector('[data-field="brand"]'),
+    category: card.querySelector('[data-field="category"]'),
     title: card.querySelector('[data-field="title"]'),
     tags: card.querySelector('[data-field="tags"]'),
     rating: card.querySelector('[data-field="rating"]'),
     stock: card.querySelector('[data-field="stock"]'),
     price: card.querySelector('[data-field="price"]'),
+    addButton: card.querySelector('[data-action="add-to-cart"]'),
+    cartLabel: card.querySelector('[data-field="cart-label"]'),
   };
 
-  // Готовый пример заполнения одного поля.
-  fields.title.textContent = product.title;
-
-  // Заполните остальные поля, dataset и список тегов.
-  // Во время работы полезно временно выполнить:
-  // console.log("Текущий товар:", product);
-
-  card.dataset.productId = String(product.id);
+  card.dataset.productId = product.id;
   card.dataset.category = product.category;
 
-  const meta = CATEGORY_META[product.category];
-
-  fields.icon.textContent = meta?.icon ?? "◻";
-  fields.category.textContent = meta?.label ?? product.category;
+  fields.icon.textContent = CATEGORY_META[product.category]?.icon ?? "•";
   fields.brand.textContent = product.brand;
-
-  const tagElements = product.tags.map(createTag);
-  fields.tags.replaceChildren(...tagElements);
-
-  fields.rating.textContent = String(product.rating);
+  fields.category.textContent =
+    CATEGORY_META[product.category]?.label ?? product.category;
+  fields.title.textContent = product.title;
+  fields.tags.replaceChildren(...product.tags.map(createTag));
+  fields.rating.textContent = product.rating.toFixed(1);
+  fields.stock.textContent =
+    product.stock > 0 ? `В наличии: ${product.stock}` : "Нет в наличии";
+  fields.stock.dataset.state = product.stock > 0 ? "available" : "empty";
   fields.price.textContent = formatMoney(product.price);
 
-  if (product.stock > 0) {
-    fields.stock.textContent = `В наличии: ${product.stock}`;
-    fields.stock.dataset.state = "available";
-  } else {
-    fields.stock.textContent = "Нет в наличии";
-    fields.stock.dataset.state = "empty";
-  }
+  const cartItem = cart.items.find((item) => item.productId === product.id);
+
+  fields.addButton.disabled = product.stock === 0;
+  fields.addButton.dataset.state = cartItem ? "added" : "default";
+  fields.cartLabel.textContent = cartItem
+    ? `В корзине: ${cartItem.quantity}`
+    : "В корзину";
+  fields.addButton.setAttribute(
+    "aria-label",
+    cartItem
+      ? `${product.title}: в корзине ${cartItem.quantity}`
+      : `Добавить ${product.title} в корзину`,
+  );
 
   return card;
 }
 
-function renderSummary(summary) {
-  // ШАГ 3.
-  // Покажите count, inStockCount и averageRating.
-  ui.count.textContent = String(summary.count);
-  ui.inStock.textContent = String(summary.inStockCount);
-  ui.averageRating.textContent =
-    summary.averageRating === 0 ? "—" : String(summary.averageRating);
+// ПЕРЕНОС из 3.2: renderSummary() → новое имя renderCatalogSummary().
+// Поля ui переименованы: catalogCount, catalogInStock, catalogRating.
+function renderCatalogSummary(summary) {
+  ui.catalogCount.textContent = summary.count;
+  ui.catalogInStock.textContent = summary.inStockCount;
+  ui.catalogRating.textContent = summary.averageRating.toFixed(1);
 }
 
-function renderCatalog(items) {
-  // ШАГ 1.
-  // Создайте карточки, замените содержимое grid и переключите empty state.
-  if (items.length === 0) {
-    ui.grid.replaceChildren();
-    ui.grid.hidden = true;
-    ui.empty.hidden = false;
-    return;
-  }
-
-  const cards = items.map(createProductCard);
+// ПЕРЕНОС из 3.2: renderCatalog() — с доработкой.
+// Новый параметр cart передаётся в createProductCard(); ui.empty → ui.catalogEmpty.
+function renderCatalog(items, cart) {
+  const cards = items.map((product) => createProductCard(product, cart));
   ui.grid.replaceChildren(...cards);
-  ui.grid.hidden = false;
-  ui.empty.hidden = true;
+  ui.catalogEmpty.hidden = items.length > 0;
 }
 
-// Функция-координатор уже готова. Прочитайте её до начала работы.
-function updateCatalog() {
-  const options = readCatalogOptions();
-  const result = selectProducts(products, options);
+function createCartItem(cartItem) {
+  const element = cartItemTemplate.content.firstElementChild.cloneNode(true);
 
-  // Раскомментируйте эти строки, чтобы увидеть данные в DevTools:
-  // console.log("Параметры каталога:", options);
-  // console.log("Результат selectProducts:", result);
+  // TODO: заполните data-product-id и поля позиции корзины.
+  // Подсказка: стоимость строки равна cartItem.price * cartItem.quantity.
+  element.dataset.productId = cartItem.productId;
 
-  renderSummary(result.summary);
-  renderCatalog(result.items);
+  const fields = {
+    title: element.querySelector('[data-field="title"]'),
+    unitPrice: element.querySelector('[data-field="unit-price"]'),
+    quantity: element.querySelector('[data-field="quantity"]'),
+    lineTotal: element.querySelector('[data-field="line-total"]'),
+    decreaseButton: element.querySelector('[data-field="decrease-button"]'),
+    increaseButton: element.querySelector('[data-field="increase-button"]'),
+    removeLabel: element.querySelector('[data-field="remove-label"]'),
+  };
+
+  fields.title.textContent = cartItem.title;
+  fields.unitPrice.textContent = `${formatMoney(cartItem.price)} / шт.`;
+  fields.quantity.textContent = cartItem.quantity;
+  fields.lineTotal.textContent = formatMoney(cartItem.price * cartItem.quantity);
+
+  fields.decreaseButton.setAttribute(
+    "aria-label",
+    `Уменьшить количество: ${cartItem.title}`,
+  );
+  fields.increaseButton.setAttribute(
+    "aria-label",
+    `Увеличить количество: ${cartItem.title}`,
+  );
+  fields.removeLabel.textContent = `Удалить товар: ${cartItem.title}`;
+
+  return element;
+}
+
+function renderCart(cart) {
+  // TODO: получите getCartSummary(cart), создайте элементы списка,
+  // переключите empty state и заполните суммы.
+  const summary = getCartSummary(cart);
+  const items = cart.items.map(createCartItem);
+
+  ui.cartList.replaceChildren(...items);
+
+  ui.cartEmpty.hidden = cart.items.length > 0;
+  ui.cartList.hidden = cart.items.length === 0;
+
+  ui.headerCartCount.textContent = summary.itemsCount;
+  ui.cartItemsCount.textContent = summary.itemsCount;
+
+  ui.cartSubtotal.textContent = formatMoney(summary.subtotal);
+  ui.cartDiscount.textContent = `−${formatMoney(summary.discount)}`;
+  ui.cartDiscountRow.hidden = summary.discount === 0;
+  ui.cartTotal.textContent = formatMoney(summary.total);
+
+  ui.clearCart.disabled = cart.items.length === 0;
+
+  if (cart.promoCode) {
+    ui.promoCurrent.textContent = `Применён промокод: ${cart.promoCode}`;
+  } else {
+    ui.promoCurrent.textContent = "Доступны STUDENT10 и SALE20";
+  }
+}
+
+function announce(message) {
+  ui.liveStatus.textContent = "";
+  requestAnimationFrame(() => {
+    ui.liveStatus.textContent = message;
+  });
+}
+
+function commitCart(nextCart, message) {
+  state = {
+    ...state,
+    cart: nextCart,
+  };
+
+  render();
+  announce(message);
+}
+
+function render() {
+  const result = selectProducts(products, state.filters);
+
+  renderCatalogSummary(result.summary);
+  renderCatalog(result.items, state.cart);
+  renderCart(state.cart);
+}
+
+function handleFiltersChange() {
+  state = {
+    ...state,
+    filters: readCatalogOptions(),
+  };
+
+  render();
 }
 
 function handleResetFilters() {
   filtersForm.reset();
-  updateCatalog();
+  state = {
+    ...state,
+    filters: { ...DEFAULT_FILTERS },
+  };
+  render();
+}
+
+function handleCatalogClick(event) {
+  // TODO: найдите кнопку add-to-cart, productId и товар.
+  // Затем получите nextCart через addItem() и вызовите commitCart().
+  if (!(event.target instanceof Element)) {
+    return;
+  }
+
+  const actionButton = event.target.closest('[data-action="add-to-cart"]');
+  if (!actionButton) {
+    return;
+  }
+
+  const productCard = actionButton.closest("[data-product-id]");
+  if (!productCard) {
+    return;
+  }
+
+  const productId = Number(productCard.dataset.productId);
+  const product = products.find((item) => item.id === productId);
+  if (!product) {
+    return;
+  }
+
+  const nextCart = addItem(state.cart, product);
+  commitCart(nextCart, `Добавлено: ${product.title}`);
+}
+
+function handleCartClick(event) {
+  // TODO: определите increase, decrease или remove.
+  // Состояние quantity берите из state.cart, а не из DOM.
+  if (!(event.target instanceof Element)) {
+    return;
+  }
+
+  const actionButton = event.target.closest("[data-action]");
+  if (!actionButton) {
+    return;
+  }
+
+  const cartElement = actionButton.closest("[data-product-id]");
+  if (!cartElement) {
+    return;
+  }
+
+  const productId = Number(cartElement.dataset.productId);
+  const cartItem = state.cart.items.find((item) => item.productId === productId);
+  if (!cartItem) {
+    return;
+  }
+
+  const action = actionButton.dataset.action;
+
+  if (action === "increase-quantity") {
+    const nextCart = changeQuantity(state.cart, productId, cartItem.quantity + 1);
+    commitCart(nextCart, `Увеличено: ${cartItem.title}`);
+    return;
+  }
+
+  if (action === "decrease-quantity") {
+    const nextCart = changeQuantity(state.cart, productId, cartItem.quantity - 1);
+    commitCart(nextCart, `Уменьшено: ${cartItem.title}`);
+    return;
+  }
+
+  if (action === "remove-item") {
+    const nextCart = removeItem(state.cart, productId);
+    commitCart(nextCart, `Удалено: ${cartItem.title}`);
+  }
+}
+
+function handlePromoSubmit(event) {
+  event.preventDefault();
+
+  // TODO: FormData → Object.fromEntries() → applyPromoCode().
+  // После commitCart() заполните ui.promoMessage и data-state.
+  const formData = new FormData(promoForm);
+  const values = Object.fromEntries(formData);
+  const nextCart = applyPromoCode(state.cart, values.promoCode);
+
+  if (nextCart.promoCode) {
+    commitCart(nextCart, `Промокод применён: ${nextCart.promoCode}`);
+    ui.promoMessage.textContent = `Промокод ${nextCart.promoCode} применён`;
+    ui.promoMessage.dataset.state = "success";
+  } else {
+    commitCart(nextCart, "Промокод не найден");
+    ui.promoMessage.textContent = "Такой промокод не найден";
+    ui.promoMessage.dataset.state = "error";
+  }
+}
+
+function handleClearCart() {
+  // TODO: создайте пустую cart, сбросьте promoForm и сообщение.
+  const nextCart = {
+    items: [],
+    promoCode: null,
+  };
+
+  commitCart(nextCart, "Корзина очищена");
+
+  promoForm.reset();
+  ui.promoMessage.textContent = "";
+  ui.promoMessage.dataset.state = "";
 }
 
 renderCategoryOptions(getAvailableCategories(products));
 
-// Готовая защита от обычной отправки формы при нажатии Enter в поиске.
 filtersForm.addEventListener("submit", (event) => {
   event.preventDefault();
 });
 
-// ШАГ 4. Подключите input, change и click к updateCatalog()/handleResetFilters().
-ui.search.addEventListener("input", updateCatalog);
-ui.category.addEventListener("change", updateCatalog);
-ui.onlyInStock.addEventListener("change", updateCatalog);
-ui.sort.addEventListener("change", updateCatalog);
-ui.resetButton.addEventListener("click", handleResetFilters);
+// ПЕРЕНОС из 3.2: пять listeners фильтров.
+// Вместо updateCatalog() используйте готовую handleFiltersChange(),
+// кнопка сброса теперь называется ui.resetFilters.
+ui.search.addEventListener("input", handleFiltersChange);
+ui.category.addEventListener("change", handleFiltersChange);
+ui.sort.addEventListener("change", handleFiltersChange);
+ui.onlyInStock.addEventListener("change", handleFiltersChange);
+ui.resetFilters.addEventListener("click", handleResetFilters);
 
-// Начальный render. После реализации функций здесь появятся все товары.
-updateCatalog();
+// TODO: подключите четыре listener для каталога, корзины, промокода и очистки.
+ui.grid.addEventListener("click", handleCatalogClick);
+ui.cartList.addEventListener("click", handleCartClick);
+promoForm.addEventListener("submit", handlePromoSubmit);
+ui.clearCart.addEventListener("click", handleClearCart);
+
+render();

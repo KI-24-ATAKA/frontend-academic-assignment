@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Учебный каталог из локальных данных для модуля Browser"
+      content="Учебный локальный каталог с корзиной и JavaScript-состоянием"
     />
-    <title>DeskLab — каталог рабочего места</title>
+    <title>DeskLab — каталог и корзина</title>
     <link rel="stylesheet" href="./css/base.css" />
     <script type="module" src="./src/app.js"></script>
   </head>
@@ -18,7 +18,14 @@
           <span class="brand__mark" aria-hidden="true">D</span>
           <span>DeskLab</span>
         </a>
-        <span class="module-label">Browser practice · 3.2</span>
+
+        <div class="header-meta">
+          <span class="module-label">Browser practice · 3.3</span>
+          <span class="header-cart" aria-label="Товаров в корзине">
+            <span aria-hidden="true">⌑</span>
+            <span id="header-cart-count">—</span>
+          </span>
+        </div>
       </div>
     </header>
 
@@ -26,16 +33,17 @@
       <section class="hero">
         <div class="container hero__inner">
           <div class="hero__content">
-            <p class="eyebrow">Данные становятся интерфейсом</p>
-            <h1 class="hero__title">Соберите удобное рабочее место</h1>
+            <p class="eyebrow">События изменяют состояние</p>
+            <h1 class="hero__title">Соберите комплект и управляйте корзиной</h1>
             <p class="hero__text">
-              Ищите технику по названию, бренду и тегам. Фильтры работают
-              полностью в браузере на знакомом массиве товаров.
+              Каталог уже умеет искать и сортировать товары. Теперь действия
+              пользователя изменяют JavaScript-состояние, а интерфейс заново
+              отображает его результат.
             </p>
           </div>
-          <div class="hero__badge" aria-label="Локальный источник данных">
+          <div class="hero__badge" aria-label="Локальное состояние">
             <span class="hero__badge-dot" aria-hidden="true"></span>
-            Local data
+            State driven UI
           </div>
         </div>
       </section>
@@ -124,39 +132,100 @@
         </div>
       </section>
 
-      <section class="catalog-section" aria-labelledby="catalog-title">
-        <div class="container">
-          <div class="catalog-heading">
-            <div>
-              <p class="section-kicker">Подборка</p>
-              <h2 class="section-title" id="catalog-title">Товары для рабочего места</h2>
+      <section class="shop-section" aria-labelledby="catalog-title">
+        <div class="container shop-layout">
+          <div class="catalog-column">
+            <div class="catalog-heading">
+              <div>
+                <p class="section-kicker">Подборка</p>
+                <h2 class="section-title" id="catalog-title">Товары для рабочего места</h2>
+              </div>
+
+              <dl class="catalog-summary" role="status" aria-live="polite">
+                <div class="catalog-summary__item">
+                  <dt>Найдено</dt>
+                  <dd id="summary-count">—</dd>
+                </div>
+                <div class="catalog-summary__item">
+                  <dt>В наличии</dt>
+                  <dd id="summary-in-stock">—</dd>
+                </div>
+                <div class="catalog-summary__item">
+                  <dt>Рейтинг</dt>
+                  <dd id="summary-rating">—</dd>
+                </div>
+              </dl>
             </div>
 
-            <dl class="catalog-summary" role="status" aria-live="polite">
-              <div class="catalog-summary__item">
-                <dt>Найдено</dt>
-                <dd id="summary-count">—</dd>
+            <div class="catalog-grid" id="catalog-grid"></div>
+
+            <div class="empty-state" id="empty-state" hidden>
+              <span class="empty-state__icon" aria-hidden="true">⌕</span>
+              <h3 class="empty-state__title">Ничего не найдено</h3>
+              <p class="empty-state__text">
+                Измените поисковый запрос, категорию или отключите фильтр наличия.
+              </p>
+            </div>
+          </div>
+
+          <aside class="cart-panel" aria-labelledby="cart-title">
+            <div class="cart-panel__heading">
+              <div>
+                <p class="section-kicker">Текущий комплект</p>
+                <h2 class="cart-panel__title" id="cart-title">Корзина</h2>
               </div>
-              <div class="catalog-summary__item">
-                <dt>В наличии</dt>
-                <dd id="summary-in-stock">—</dd>
+              <span class="cart-panel__count">
+                <strong id="cart-items-count">—</strong>
+                <span>шт.</span>
+              </span>
+            </div>
+
+            <div class="cart-empty" id="cart-empty" hidden>
+              <span class="cart-empty__icon" aria-hidden="true">⌑</span>
+              <h3>Корзина пуста</h3>
+              <p>Добавьте устройство из каталога.</p>
+            </div>
+
+            <ul class="cart-list" id="cart-list" aria-label="Позиции корзины"></ul>
+
+            <form class="promo-form" id="promo-form">
+              <label class="promo-form__label" for="promo-code">Промокод</label>
+              <div class="promo-form__control">
+                <input
+                  class="promo-form__input"
+                  id="promo-code"
+                  name="promoCode"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="STUDENT10"
+                />
+                <button class="promo-form__button" type="submit">Применить</button>
               </div>
-              <div class="catalog-summary__item">
-                <dt>Средний рейтинг</dt>
-                <dd id="summary-rating">—</dd>
+              <p class="promo-form__current" id="promo-current">
+                Доступны STUDENT10 и SALE20
+              </p>
+              <p class="promo-form__message" id="promo-message" aria-live="polite"></p>
+            </form>
+
+            <dl class="cart-totals">
+              <div class="cart-totals__row">
+                <dt>Товары</dt>
+                <dd id="cart-subtotal">—</dd>
+              </div>
+              <div class="cart-totals__row cart-totals__row--discount" id="cart-discount-row" hidden>
+                <dt>Скидка</dt>
+                <dd id="cart-discount">—</dd>
+              </div>
+              <div class="cart-totals__row cart-totals__row--total">
+                <dt>Итого</dt>
+                <dd id="cart-total">—</dd>
               </div>
             </dl>
-          </div>
 
-          <div class="catalog-grid" id="catalog-grid"></div>
-
-          <div class="empty-state" id="empty-state" hidden>
-            <span class="empty-state__icon" aria-hidden="true">⌕</span>
-            <h3 class="empty-state__title">Ничего не найдено</h3>
-            <p class="empty-state__text">
-              Измените поисковый запрос, категорию или отключите фильтр наличия.
-            </p>
-          </div>
+            <button class="clear-cart-button" id="clear-cart" type="button">
+              Очистить корзину
+            </button>
+          </aside>
         </div>
       </section>
     </main>
@@ -182,15 +251,65 @@
             <span class="product-card__stock" data-field="stock"></span>
           </div>
 
-          <p class="product-card__price" data-field="price"></p>
+          <div class="product-card__footer">
+            <p class="product-card__price" data-field="price"></p>
+            <button class="product-card__action" type="button" data-action="add-to-cart">
+              <span data-field="cart-label">В корзину</span>
+            </button>
+          </div>
         </div>
       </article>
     </template>
 
+    <template id="cart-item-template">
+      <li class="cart-item">
+        <div class="cart-item__heading">
+          <div>
+            <h3 class="cart-item__title" data-field="title"></h3>
+            <p class="cart-item__unit-price" data-field="unit-price"></p>
+          </div>
+          <button
+            class="cart-item__remove"
+            type="button"
+            data-action="remove-item"
+          >
+            <span aria-hidden="true">×</span>
+            <span class="visually-hidden" data-field="remove-label">Удалить товар</span>
+          </button>
+        </div>
+
+        <div class="cart-item__footer">
+          <div class="quantity-control" aria-label="Количество товара">
+            <button
+              class="quantity-control__button"
+              type="button"
+              data-action="decrease-quantity"
+              data-field="decrease-button"
+            >
+              <span aria-hidden="true">−</span>
+            </button>
+            <output class="quantity-control__value" data-field="quantity"></output>
+            <button
+              class="quantity-control__button"
+              type="button"
+              data-action="increase-quantity"
+              data-field="increase-button"
+            >
+              <span aria-hidden="true">+</span>
+            </button>
+          </div>
+
+          <strong class="cart-item__line-total" data-field="line-total"></strong>
+        </div>
+      </li>
+    </template>
+
+    <p class="visually-hidden" id="cart-live-status" role="status" aria-live="polite"></p>
+
     <footer class="site-footer">
       <div class="container site-footer__inner">
         <p>Модуль 3 · JavaScript в браузере</p>
-        <p>DOM · Template · Events · Local data</p>
+        <p>State · Event delegation · Derived UI</p>
       </div>
     </footer>
 
