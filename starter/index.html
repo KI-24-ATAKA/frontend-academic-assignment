@@ -5,357 +5,377 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Учебный удалённый каталог: fetch, debounce, AbortController и пагинация"
+      content="Учебная мини-SPA: History API, маршруты, прямое открытие URL и экраны каталога, товара и корзины"
     />
-    <title>DeskLab Remote — каталог из API</title>
-    <link rel="stylesheet" href="./css/base.css" />
-    <script type="module" src="./src/app.js"></script>
+    <title>DeskLab SPA — каталог</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/css/base.css" />
+    <script type="module" src="/src/app.js"></script>
   </head>
   <body>
     <header class="site-header">
       <div class="container site-header__inner">
-        <a class="brand" href="/" aria-label="DeskLab Remote — на главную">
+        <a class="brand" href="/catalog" data-link aria-label="DeskLab SPA — каталог">
           <span class="brand__mark" aria-hidden="true">D</span>
-          <span>DeskLab <small>Remote</small></span>
+          <span>DeskLab <small>SPA</small></span>
         </a>
 
-        <div class="header-meta">
-          <span class="module-label">Browser practice · 3.6</span>
-          <span class="header-cart" aria-label="Товаров в корзине">
-            <span aria-hidden="true">⌑</span>
-            <span id="header-cart-count">—</span>
-          </span>
+        <div class="site-header__cluster">
+          <nav class="site-nav" aria-label="Основная навигация">
+            <a class="site-nav__link" href="/catalog" data-link data-route-link="catalog">
+              Каталог
+            </a>
+            <a class="site-nav__link site-nav__link--cart" href="/cart" data-link data-route-link="cart">
+              Корзина
+              <span class="site-nav__count" id="header-cart-count">—</span>
+            </a>
+          </nav>
+          <div class="header-meta">
+            <span class="module-label">Browser practice · 3.7</span>
+            <code class="route-chip" id="current-route">/catalog</code>
+          </div>
         </div>
       </div>
     </header>
 
-    <main>
-      <section class="hero">
-        <div class="container hero__inner">
-          <div class="hero__content">
-            <p class="eyebrow">HTTP становится источником данных</p>
-            <h1 class="hero__title">Загрузите каталог частями</h1>
-            <p class="hero__text">
-              Поиск, фильтры и сортировка теперь формируют сетевой запрос.
-              Интерфейс должен переживать задержки, ошибки, быстрый ввод и
-              догрузку следующей страницы.
-            </p>
-          </div>
-          <div class="hero__badge" aria-label="API каталога">
-            <span class="hero__badge-dot" aria-hidden="true"></span>
-            GET /api/products
-          </div>
-        </div>
-      </section>
-
-      <section class="persistence-section" aria-labelledby="network-title">
-        <div class="container">
-          <div class="persistence-card network-card">
-            <div class="persistence-card__copy">
-              <p class="section-kicker">Сеть — внешняя граница</p>
-              <h2 class="section-title" id="network-title">
-                Интерфейс больше не знает весь каталог заранее
-              </h2>
-              <p class="persistence-card__text">
-                URL хранит пользовательские фильтры, API выполняет выборку, а
-                браузер отображает только уже полученные страницы.
+    <main id="app-root">
+      <section id="screen-catalog" data-screen="catalog">
+        <section class="hero route-hero">
+          <div class="container hero__inner">
+            <div class="hero__content">
+              <p class="eyebrow">Один документ — несколько экранов</p>
+              <h1 class="hero__title" id="catalog-route-heading" tabindex="-1">
+                Свяжите каталог маршрутами
+              </h1>
+              <p class="hero__text">
+                URL определяет текущий экран. Переходы меняют историю браузера,
+                а уже знакомые state, fetch и render продолжают выполнять свою работу.
               </p>
             </div>
-
-            <dl class="persistence-card__facts network-facts">
-              <div class="persistence-card__fact">
-                <dt>Текущий запрос</dt>
-                <dd><code id="request-path">ещё не выполнялся</code></dd>
-              </div>
-              <div class="persistence-card__fact">
-                <dt>Состояние сети</dt>
-                <dd id="network-status">ожидание</dd>
-              </div>
-              <div class="persistence-card__fact">
-                <dt>Загружено</dt>
-                <dd id="loaded-status">0 из 0</dd>
-              </div>
-            </dl>
-          </div>
-        </div>
-      </section>
-
-      <section class="controls-section" aria-labelledby="filters-title">
-        <div class="container">
-          <div class="controls-card">
-            <div class="controls-card__heading">
-              <div>
-                <p class="section-kicker">Параметры HTTP-запроса</p>
-                <h2 class="section-title" id="filters-title">
-                  Найдите устройство на сервере
-                </h2>
-              </div>
-              <button class="reset-button" id="reset-filters" type="button">
-                Сбросить фильтры
-              </button>
+            <div class="hero__badge" aria-label="Маршрут каталога">
+              <span class="hero__badge-dot" aria-hidden="true"></span>
+              /catalog?query=…
             </div>
-
-            <form class="filters" id="catalog-filters" role="search">
-              <div class="form-field form-field--search">
-                <label class="form-field__label" for="catalog-query">Поиск</label>
-                <div class="search-control">
-                  <svg
-                    class="search-control__icon"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="m21 21-4.35-4.35m2.35-5.15a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                    />
-                  </svg>
-                  <input
-                    class="form-control form-control--search"
-                    id="catalog-query"
-                    name="query"
-                    type="search"
-                    autocomplete="off"
-                    placeholder="Например, wireless usb-c"
-                  />
-                </div>
-              </div>
-
-              <div class="form-field">
-                <label class="form-field__label" for="catalog-category">
-                  Категория
-                </label>
-                <select
-                  class="form-control"
-                  id="catalog-category"
-                  name="category"
-                >
-                  <option value="all">Все категории</option>
-                </select>
-              </div>
-
-              <div class="form-field">
-                <label class="form-field__label" for="catalog-sort">
-                  Сортировка
-                </label>
-                <select class="form-control" id="catalog-sort" name="sort">
-                  <option value="default">По умолчанию</option>
-                  <option value="price-asc">Сначала дешевле</option>
-                  <option value="price-desc">Сначала дороже</option>
-                  <option value="rating-desc">По рейтингу</option>
-                  <option value="title-asc">По названию</option>
-                </select>
-              </div>
-
-              <label class="stock-filter" for="only-in-stock">
-                <input
-                  class="stock-filter__control"
-                  id="only-in-stock"
-                  name="onlyInStock"
-                  type="checkbox"
-                  value="true"
-                />
-                <span class="stock-filter__switch" aria-hidden="true"></span>
-                <span>
-                  <span class="stock-filter__title">Только в наличии</span>
-                  <span class="stock-filter__hint">Передать stock=1</span>
-                </span>
-              </label>
-            </form>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section class="shop-section" aria-labelledby="catalog-title">
-        <div class="container shop-layout">
-          <div class="catalog-column">
-            <div class="catalog-heading">
-              <div>
-                <p class="section-kicker">Удалённая подборка</p>
-                <h2 class="section-title" id="catalog-title">
-                  Товары для рабочего места
+        <section class="persistence-section" aria-labelledby="routing-model-title">
+          <div class="container">
+            <div class="persistence-card network-card">
+              <div class="persistence-card__copy">
+                <p class="section-kicker">Маршрут — часть состояния приложения</p>
+                <h2 class="section-title" id="routing-model-title">
+                  URL → route → screen → data → render
                 </h2>
+                <p class="persistence-card__text">
+                  Каталог остаётся удалённым, фильтры остаются в query string,
+                  а карточка товара и корзина становятся самостоятельными экранами.
+                </p>
               </div>
 
-              <dl class="catalog-summary" role="status" aria-live="polite">
-                <div class="catalog-summary__item">
-                  <dt>Найдено</dt>
-                  <dd id="summary-count">—</dd>
+              <dl class="persistence-card__facts network-facts route-facts">
+                <div class="persistence-card__fact">
+                  <dt>Текущий API-запрос</dt>
+                  <dd><code id="request-path">ещё не выполнялся</code></dd>
                 </div>
-                <div class="catalog-summary__item">
+                <div class="persistence-card__fact">
+                  <dt>Состояние сети</dt>
+                  <dd id="network-status">ожидание</dd>
+                </div>
+                <div class="persistence-card__fact">
                   <dt>Загружено</dt>
-                  <dd id="summary-loaded">—</dd>
-                </div>
-                <div class="catalog-summary__item">
-                  <dt>Рейтинг</dt>
-                  <dd id="summary-rating">—</dd>
+                  <dd id="loaded-status">0 из 0</dd>
                 </div>
               </dl>
             </div>
-
-            <section
-              class="catalog-runtime"
-              id="catalog-runtime"
-              aria-live="polite"
-              aria-busy="false"
-            >
-              <div class="runtime-state runtime-state--idle" id="catalog-idle">
-                <span class="runtime-state__icon" aria-hidden="true">↗</span>
-                <h3>Подключите загрузку каталога</h3>
-                <p>
-                  Реализуйте API-функции, debounce и lifecycle запроса в
-                  <code>src/app.js</code>.
-                </p>
-              </div>
-
-              <div class="catalog-skeleton" id="catalog-loading" hidden>
-                <article class="skeleton-card" aria-hidden="true"></article>
-                <article class="skeleton-card" aria-hidden="true"></article>
-                <article class="skeleton-card" aria-hidden="true"></article>
-                <article class="skeleton-card" aria-hidden="true"></article>
-                <article class="skeleton-card" aria-hidden="true"></article>
-                <article class="skeleton-card" aria-hidden="true"></article>
-                <p class="visually-hidden">Каталог загружается</p>
-              </div>
-
-              <div class="runtime-state runtime-state--error" id="catalog-error" role="alert" hidden>
-                <span class="runtime-state__icon" aria-hidden="true">×</span>
-                <h3>Каталог получить не удалось</h3>
-                <p id="catalog-error-message">Попробуйте повторить запрос.</p>
-                <button class="primary-button" id="catalog-retry" type="button">
-                  Повторить загрузку
-                </button>
-              </div>
-
-              <div class="empty-state" id="empty-state" hidden>
-                <span class="empty-state__icon" aria-hidden="true">⌕</span>
-                <h3 class="empty-state__title">Ничего не найдено</h3>
-                <p class="empty-state__text">
-                  Измените поисковый запрос, категорию или отключите фильтр
-                  наличия.
-                </p>
-              </div>
-
-              <div class="catalog-grid" id="catalog-grid" hidden></div>
-
-              <div class="pagination-panel" id="pagination-panel" hidden>
-                <p id="pagination-caption">Загружена первая страница.</p>
-                <button class="load-more-button" id="load-more" type="button">
-                  <span data-field="label">Загрузить ещё</span>
-                  <span class="button-spinner" data-field="spinner" aria-hidden="true" hidden></span>
-                </button>
-              </div>
-
-              <div class="load-more-error" id="load-more-error" role="alert" hidden>
-                <p id="load-more-error-message">
-                  Следующую страницу загрузить не удалось.
-                </p>
-                <button class="text-button" id="load-more-retry" type="button">
-                  Повторить догрузку
-                </button>
-              </div>
-            </section>
           </div>
+        </section>
 
-          <aside class="cart-panel" aria-labelledby="cart-title">
-            <div class="cart-panel__heading">
-              <div>
-                <p class="section-kicker">Локальное состояние</p>
-                <h2 class="cart-panel__title" id="cart-title">Корзина</h2>
+        <section class="controls-section" aria-labelledby="filters-title">
+          <div class="container">
+            <div class="controls-card">
+              <div class="controls-card__heading">
+                <div>
+                  <p class="section-kicker">Query-параметры маршрута</p>
+                  <h2 class="section-title" id="filters-title">Найдите устройство</h2>
+                </div>
+                <button class="reset-button" id="reset-filters" type="button">
+                  Сбросить фильтры
+                </button>
               </div>
-              <span class="cart-panel__count">
-                <strong id="cart-items-count">—</strong>
-                <span>шт.</span>
-              </span>
+
+              <form class="filters" id="catalog-filters" role="search">
+                <div class="form-field form-field--search">
+                  <label class="form-field__label" for="catalog-query">Поиск</label>
+                  <div class="search-control">
+                    <svg class="search-control__icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="m21 21-4.35-4.35m2.35-5.15a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    </svg>
+                    <input class="form-control form-control--search" id="catalog-query" name="query" type="search" autocomplete="off" placeholder="Например, wireless usb-c" />
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label class="form-field__label" for="catalog-category">Категория</label>
+                  <select class="form-control" id="catalog-category" name="category">
+                    <option value="all">Все категории</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label class="form-field__label" for="catalog-sort">Сортировка</label>
+                  <select class="form-control" id="catalog-sort" name="sort">
+                    <option value="default">По умолчанию</option>
+                    <option value="price-asc">Сначала дешевле</option>
+                    <option value="price-desc">Сначала дороже</option>
+                    <option value="rating-desc">По рейтингу</option>
+                    <option value="title-asc">По названию</option>
+                  </select>
+                </div>
+
+                <label class="stock-filter" for="only-in-stock">
+                  <input class="stock-filter__control" id="only-in-stock" name="onlyInStock" type="checkbox" value="true" />
+                  <span class="stock-filter__switch" aria-hidden="true"></span>
+                  <span>
+                    <span class="stock-filter__title">Только в наличии</span>
+                    <span class="stock-filter__hint">Передать stock=1</span>
+                  </span>
+                </label>
+              </form>
             </div>
+          </div>
+        </section>
 
-            <p class="cart-restore-status" id="cart-restore-status" role="status">
-              Восстанавливаем сохранённые товары…
-            </p>
+        <section class="shop-section" aria-labelledby="catalog-title">
+          <div class="container shop-layout shop-layout--catalog">
+            <div class="catalog-column">
+              <div class="catalog-heading">
+                <div>
+                  <p class="section-kicker">Удалённая подборка</p>
+                  <h2 class="section-title" id="catalog-title">Товары для рабочего места</h2>
+                </div>
+                <dl class="catalog-summary" role="status" aria-live="polite">
+                  <div class="catalog-summary__item"><dt>Найдено</dt><dd id="summary-count">—</dd></div>
+                  <div class="catalog-summary__item"><dt>Загружено</dt><dd id="summary-loaded">—</dd></div>
+                  <div class="catalog-summary__item"><dt>Рейтинг</dt><dd id="summary-rating">—</dd></div>
+                </dl>
+              </div>
 
-            <div class="cart-empty" id="cart-empty" hidden>
-              <span class="cart-empty__icon" aria-hidden="true">⌑</span>
-              <h3>Корзина пуста</h3>
-              <p>Добавьте устройство из загруженного каталога.</p>
+              <section class="catalog-runtime" id="catalog-runtime" aria-live="polite" aria-busy="false">
+                <div class="runtime-state runtime-state--idle" id="catalog-idle">
+                  <span class="runtime-state__icon" aria-hidden="true">↗</span>
+                  <h3>Каталог готов к загрузке</h3>
+                  <p>Маршрут каталога использует уже знакомый lifecycle из задания 3.6.</p>
+                </div>
+
+                <div class="catalog-skeleton" id="catalog-loading" hidden>
+                  <article class="skeleton-card" aria-hidden="true"></article>
+                  <article class="skeleton-card" aria-hidden="true"></article>
+                  <article class="skeleton-card" aria-hidden="true"></article>
+                  <article class="skeleton-card" aria-hidden="true"></article>
+                  <article class="skeleton-card" aria-hidden="true"></article>
+                  <article class="skeleton-card" aria-hidden="true"></article>
+                  <p class="visually-hidden">Каталог загружается</p>
+                </div>
+
+                <div class="runtime-state runtime-state--error" id="catalog-error" role="alert" hidden>
+                  <span class="runtime-state__icon" aria-hidden="true">×</span>
+                  <h3>Каталог получить не удалось</h3>
+                  <p id="catalog-error-message">Попробуйте повторить запрос.</p>
+                  <button class="primary-button" id="catalog-retry" type="button">Повторить загрузку</button>
+                </div>
+
+                <div class="empty-state" id="empty-state" hidden>
+                  <span class="empty-state__icon" aria-hidden="true">⌕</span>
+                  <h3 class="empty-state__title">Ничего не найдено</h3>
+                  <p class="empty-state__text">Измените запрос, категорию или фильтр наличия.</p>
+                </div>
+
+                <div class="catalog-grid catalog-grid--spa" id="catalog-grid" hidden></div>
+
+                <div class="pagination-panel" id="pagination-panel" hidden>
+                  <p id="pagination-caption">Загружена первая страница.</p>
+                  <button class="load-more-button" id="load-more" type="button">
+                    <span data-field="label">Загрузить ещё</span>
+                    <span class="button-spinner" data-field="spinner" aria-hidden="true" hidden></span>
+                  </button>
+                </div>
+
+                <div class="load-more-error" id="load-more-error" role="alert" hidden>
+                  <p id="load-more-error-message">Следующую страницу загрузить не удалось.</p>
+                  <button class="text-button" id="load-more-retry" type="button">Повторить догрузку</button>
+                </div>
+              </section>
             </div>
+          </div>
+        </section>
 
-            <ul class="cart-list" id="cart-list" aria-label="Позиции корзины"></ul>
-
-            <form class="promo-form" id="promo-form">
-              <label class="promo-form__label" for="promo-code">Промокод</label>
-              <div class="promo-form__control">
-                <input
-                  class="promo-form__input"
-                  id="promo-code"
-                  name="promoCode"
-                  type="text"
-                  autocomplete="off"
-                  placeholder="STUDENT10"
-                />
-                <button class="promo-form__button" type="submit">Применить</button>
+        <section class="api-lab-section">
+          <div class="container">
+            <details class="api-lab">
+              <summary><span>Панель проверки API</span><small>normal / slow / error / next-error</small></summary>
+              <div class="api-lab__content">
+                <label class="api-lab__field">
+                  <span>Сценарий каталога</span>
+                  <select id="api-scenario">
+                    <option value="normal">normal — обычные ответы</option>
+                    <option value="slow">slow — задержки и гонки</option>
+                    <option value="error">error — HTTP 503</option>
+                    <option value="next-error">next-error — ошибка со второй страницы</option>
+                  </select>
+                </label>
+                <div class="api-lab__note">
+                  Откройте Network и проверьте, что переход на товар меняет URL без повторной загрузки <code>index.html</code>.
+                </div>
               </div>
-              <p class="promo-form__current" id="promo-current">
-                Доступны STUDENT10 и SALE20
-              </p>
-              <p class="promo-form__message" id="promo-message" aria-live="polite"></p>
-            </form>
-
-            <dl class="cart-totals">
-              <div class="cart-totals__row">
-                <dt>Товары</dt>
-                <dd id="cart-subtotal">—</dd>
-              </div>
-              <div
-                class="cart-totals__row cart-totals__row--discount"
-                id="cart-discount-row"
-                hidden
-              >
-                <dt>Скидка</dt>
-                <dd id="cart-discount">—</dd>
-              </div>
-              <div class="cart-totals__row cart-totals__row--total">
-                <dt>Итого</dt>
-                <dd id="cart-total">—</dd>
-              </div>
-            </dl>
-
-            <button class="clear-cart-button" id="clear-cart" type="button">
-              Очистить корзину
-            </button>
-          </aside>
-        </div>
+            </details>
+          </div>
+        </section>
       </section>
 
-      <section class="api-lab-section">
-        <div class="container">
-          <details class="api-lab">
-            <summary>
-              <span>Панель проверки API</span>
-              <small>normal / slow / error / next-error</small>
-            </summary>
-            <div class="api-lab__content">
-              <label class="api-lab__field">
-                <span>Сценарий каталога</span>
-                <select id="api-scenario">
-                  <option value="normal">normal — обычные ответы</option>
-                  <option value="slow">slow — задержки и гонки</option>
-                  <option value="error">error — HTTP 503</option>
-                  <option value="next-error">next-error — ошибка со второй страницы</option>
-                </select>
-              </label>
-              <div class="api-lab__note">
-                <strong>Проверка debounce:</strong> выберите <code>slow</code> и
-                быстро напечатайте несколько символов. В Network должен остаться
-                только актуальный запрос, а последний результат должен
-                соответствовать полю поиска.
-              </div>
+      <section id="screen-product" data-screen="product" hidden>
+        <section class="hero route-hero route-hero--product">
+          <div class="container hero__inner">
+            <div class="hero__content">
+              <p class="eyebrow">Динамический параметр маршрута</p>
+              <h1 class="hero__title" id="product-route-heading" tabindex="-1">Карточка товара</h1>
+              <p class="hero__text">
+                Идентификатор извлекается из pathname, после чего экран получает собственные loading, error и success состояния.
+              </p>
             </div>
-          </details>
-        </div>
+            <div class="hero__badge" aria-label="Маршрут товара">
+              <span class="hero__badge-dot" aria-hidden="true"></span>
+              /catalog/:productId
+            </div>
+          </div>
+        </section>
+
+        <section class="route-content-section">
+          <div class="container">
+            <a class="back-link" id="product-back-link" href="/catalog" data-link>← Вернуться к каталогу</a>
+
+            <section class="product-runtime" id="product-runtime" aria-live="polite" aria-busy="false">
+              <div class="product-detail-skeleton" id="product-loading" hidden aria-label="Товар загружается">
+                <div></div><div></div>
+              </div>
+
+              <div class="runtime-state runtime-state--error route-state-card" id="product-error" role="alert" hidden>
+                <span class="runtime-state__icon" aria-hidden="true">×</span>
+                <h2>Товар загрузить не удалось</h2>
+                <p id="product-error-message">Попробуйте повторить запрос.</p>
+                <button class="primary-button" id="product-retry" type="button">Повторить загрузку</button>
+              </div>
+
+              <div class="route-state-card route-state-card--not-found" id="product-not-found" hidden>
+                <span class="empty-state__icon" aria-hidden="true">404</span>
+                <h2>Такого товара нет</h2>
+                <p>API вернул 404. Проверьте параметр маршрута или вернитесь в каталог.</p>
+                <a class="primary-link" href="/catalog" data-link>Открыть каталог</a>
+              </div>
+
+              <article class="product-detail" id="product-content" hidden>
+                <div class="product-detail__visual" data-field="product-visual">
+                  <span class="product-detail__icon" data-field="product-icon" aria-hidden="true"></span>
+                  <span class="product-detail__brand" data-field="product-brand"></span>
+                </div>
+                <div class="product-detail__body">
+                  <p class="product-card__category" data-field="product-category"></p>
+                  <h2 class="product-detail__title" data-field="product-title"></h2>
+                  <p class="product-detail__description" data-field="product-description"></p>
+                  <ul class="product-card__tags" data-field="product-tags" aria-label="Характеристики"></ul>
+                  <div class="product-detail__facts">
+                    <span><strong data-field="product-rating"></strong> рейтинг</span>
+                    <span data-field="product-stock"></span>
+                    <code id="product-request-path">/api/products/:id</code>
+                  </div>
+                  <div class="product-detail__footer">
+                    <p class="product-detail__price" data-field="product-price"></p>
+                    <button class="product-card__action product-detail__action" id="product-add-to-cart" type="button" data-action="add-detail-to-cart">
+                      <span data-field="product-cart-label">В корзину</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            </section>
+          </div>
+        </section>
+      </section>
+
+      <section id="screen-cart" data-screen="cart" hidden>
+        <section class="hero route-hero route-hero--cart">
+          <div class="container hero__inner">
+            <div class="hero__content">
+              <p class="eyebrow">Локальное состояние на отдельном маршруте</p>
+              <h1 class="hero__title" id="cart-route-heading" tabindex="-1">Корзина — самостоятельный экран</h1>
+              <p class="hero__text">
+                Переход на `/cart` не перезагружает документ. Корзина продолжает жить в state и localStorage.
+              </p>
+            </div>
+            <div class="hero__badge" aria-label="Маршрут корзины">
+              <span class="hero__badge-dot" aria-hidden="true"></span>
+              /cart
+            </div>
+          </div>
+        </section>
+
+        <section class="route-content-section cart-page-section">
+          <div class="container cart-page-layout">
+            <div class="cart-page-copy">
+              <p class="section-kicker">State переживает навигацию</p>
+              <h2 class="section-title">Проверьте переходы между экранами</h2>
+              <p>
+                Измените количество, примените промокод, перейдите в каталог и вернитесь. Состояние не должно исчезнуть.
+              </p>
+              <a class="primary-link" href="/catalog" data-link>Продолжить выбор</a>
+            </div>
+
+            <section class="cart-panel cart-panel--page" aria-labelledby="cart-title">
+              <div class="cart-panel__heading">
+                <div>
+                  <p class="section-kicker">Локальное состояние</p>
+                  <h2 class="cart-panel__title" id="cart-title">Ваш заказ</h2>
+                </div>
+                <span class="cart-panel__count"><strong id="cart-items-count">—</strong><span>шт.</span></span>
+              </div>
+
+              <p class="cart-restore-status" id="cart-restore-status" role="status">Восстанавливаем сохранённые товары…</p>
+              <div class="cart-empty" id="cart-empty" hidden>
+                <span class="cart-empty__icon" aria-hidden="true">⌑</span>
+                <h3>Корзина пуста</h3>
+                <p>Добавьте устройство из каталога или карточки товара.</p>
+              </div>
+              <ul class="cart-list" id="cart-list" aria-label="Позиции корзины"></ul>
+
+              <form class="promo-form" id="promo-form">
+                <label class="promo-form__label" for="promo-code">Промокод</label>
+                <div class="promo-form__control">
+                  <input class="promo-form__input" id="promo-code" name="promoCode" type="text" autocomplete="off" placeholder="STUDENT10" />
+                  <button class="promo-form__button" type="submit">Применить</button>
+                </div>
+                <p class="promo-form__current" id="promo-current">Доступны STUDENT10 и SALE20</p>
+                <p class="promo-form__message" id="promo-message" aria-live="polite"></p>
+              </form>
+
+              <dl class="cart-totals">
+                <div class="cart-totals__row"><dt>Товары</dt><dd id="cart-subtotal">—</dd></div>
+                <div class="cart-totals__row cart-totals__row--discount" id="cart-discount-row" hidden><dt>Скидка</dt><dd id="cart-discount">—</dd></div>
+                <div class="cart-totals__row cart-totals__row--total"><dt>Итого</dt><dd id="cart-total">—</dd></div>
+              </dl>
+              <button class="clear-cart-button" id="clear-cart" type="button">Очистить корзину</button>
+            </section>
+          </div>
+        </section>
+      </section>
+
+      <section id="screen-not-found" data-screen="not-found" hidden>
+        <section class="not-found-page">
+          <div class="container not-found-page__inner">
+            <p class="eyebrow">Маршрут не найден</p>
+            <h1 id="not-found-route-heading" tabindex="-1">404</h1>
+            <p>Для этого pathname в таблице маршрутов нет подходящего экрана.</p>
+            <a class="primary-link" href="/catalog" data-link>Вернуться в каталог</a>
+          </div>
+        </section>
       </section>
     </main>
 
@@ -365,35 +385,23 @@
           <span class="product-card__icon" data-field="icon" aria-hidden="true"></span>
           <span class="product-card__brand" data-field="brand"></span>
         </div>
-
         <div class="product-card__body">
           <p class="product-card__category" data-field="category"></p>
-          <h3 class="product-card__title" data-field="title"></h3>
+          <h3 class="product-card__title">
+            <a class="product-card__title-link" data-field="details-link" data-link></a>
+          </h3>
           <p class="product-card__description" data-field="description"></p>
-
-          <ul
-            class="product-card__tags"
-            data-field="tags"
-            aria-label="Характеристики"
-          ></ul>
-
+          <ul class="product-card__tags" data-field="tags" aria-label="Характеристики"></ul>
           <div class="product-card__meta">
-            <span class="product-card__rating">
-              <span aria-hidden="true">★</span>
-              <span data-field="rating"></span>
-            </span>
+            <span class="product-card__rating"><span aria-hidden="true">★</span><span data-field="rating"></span></span>
             <span class="product-card__stock" data-field="stock"></span>
           </div>
-
-          <div class="product-card__footer">
+          <div class="product-card__footer product-card__footer--spa">
             <p class="product-card__price" data-field="price"></p>
-            <button
-              class="product-card__action"
-              type="button"
-              data-action="add-to-cart"
-            >
-              <span data-field="cart-label">В корзину</span>
-            </button>
+            <div class="product-card__actions">
+              <a class="product-card__details" data-field="details-button" data-link>Подробнее</a>
+              <button class="product-card__action" type="button" data-action="add-to-cart"><span data-field="cart-label">В корзину</span></button>
+            </div>
           </div>
         </div>
       </article>
@@ -402,55 +410,22 @@
     <template id="cart-item-template">
       <li class="cart-item">
         <div class="cart-item__heading">
-          <div>
-            <h3 class="cart-item__title" data-field="title"></h3>
-            <p class="cart-item__unit-price" data-field="unit-price"></p>
-          </div>
-          <button class="cart-item__remove" type="button" data-action="remove-item">
-            <span aria-hidden="true">×</span>
-            <span class="visually-hidden" data-field="remove-label">Удалить товар</span>
-          </button>
+          <div><h3 class="cart-item__title" data-field="title"></h3><p class="cart-item__unit-price" data-field="unit-price"></p></div>
+          <button class="cart-item__remove" type="button" data-action="remove-item"><span aria-hidden="true">×</span><span class="visually-hidden" data-field="remove-label">Удалить товар</span></button>
         </div>
-
         <div class="cart-item__footer">
           <div class="quantity-control" aria-label="Количество товара">
-            <button
-              class="quantity-control__button"
-              type="button"
-              data-action="decrease-quantity"
-              data-field="decrease-button"
-            >
-              <span aria-hidden="true">−</span>
-            </button>
+            <button class="quantity-control__button" type="button" data-action="decrease-quantity" data-field="decrease-button"><span aria-hidden="true">−</span></button>
             <output class="quantity-control__value" data-field="quantity"></output>
-            <button
-              class="quantity-control__button"
-              type="button"
-              data-action="increase-quantity"
-              data-field="increase-button"
-            >
-              <span aria-hidden="true">+</span>
-            </button>
+            <button class="quantity-control__button" type="button" data-action="increase-quantity" data-field="increase-button"><span aria-hidden="true">+</span></button>
           </div>
-
           <strong class="cart-item__line-total" data-field="line-total"></strong>
         </div>
       </li>
     </template>
 
     <p class="visually-hidden" id="live-status" role="status" aria-live="polite"></p>
-
-    <footer class="site-footer">
-      <div class="container site-footer__inner">
-        <p>Модуль 3 · JavaScript в браузере</p>
-        <p>Fetch · AbortController · debounce · pagination</p>
-      </div>
-    </footer>
-
-    <noscript>
-      <p class="noscript-message">
-        Для выполнения задания необходимо включить JavaScript.
-      </p>
-    </noscript>
+    <footer class="site-footer"><div class="container site-footer__inner"><p>Модуль 3 · JavaScript в браузере</p><p>History API · routing · direct navigation · SPA</p></div></footer>
+    <noscript><p class="noscript-message">Для выполнения задания необходимо включить JavaScript.</p></noscript>
   </body>
 </html>

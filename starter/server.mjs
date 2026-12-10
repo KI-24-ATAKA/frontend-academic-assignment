@@ -603,7 +603,7 @@ async function handleProductsApi(response, url) {
   });
 }
 
-async function serveStatic(response, pathname) {
+async function serveStatic(response, pathname, { spaFallback = false } = {}) {
   const requestedPath = pathname === "/" ? "/index.html" : pathname;
   const safePath = normalize(requestedPath)
     .replace(/^[/\\]+/, "")
@@ -628,6 +628,16 @@ async function serveStatic(response, pathname) {
       console.error(error);
     }
 
+    if (error.code === "ENOENT" && spaFallback) {
+      const body = await readFile(join(ROOT, "index.html"));
+      response.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
+      response.end(body);
+      return;
+    }
+
     response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     response.end("Not found");
   }
@@ -647,7 +657,13 @@ const server = createServer(async (request, response) => {
       return;
     }
 
-    await serveStatic(response, decodeURIComponent(url.pathname));
+    const decodedPathname = decodeURIComponent(url.pathname);
+    const acceptsHtml = String(request.headers.accept ?? "").includes("text/html");
+    const hasFileExtension = extname(decodedPathname) !== "";
+
+    await serveStatic(response, decodedPathname, {
+      spaFallback: acceptsHtml && !hasFileExtension,
+    });
   } catch (error) {
     console.error(error);
 
@@ -660,6 +676,6 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`DeskLab Remote: http://${DISPLAY_HOST}:${PORT}`);
+  console.log(`DeskLab SPA:    http://${DISPLAY_HOST}:${PORT}`);
   console.log(`Учебный API:   http://${DISPLAY_HOST}:${PORT}/api/products`);
 });

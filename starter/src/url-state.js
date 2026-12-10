@@ -66,6 +66,11 @@ export function createUrlWithFilters(filters, currentUrl) {
 
 export function writeFiltersToHistory(filters, mode = "replace") {
   const nextUrl = createUrlWithFilters(filters, window.location.href);
+  const isCatalog = nextUrl.pathname === "/catalog" || nextUrl.pathname === "/";
+
+  if (!isCatalog) {
+    nextUrl.pathname = "/catalog";
+  }
 
   if (mode === "push") {
     history.pushState({ filters }, "", nextUrl);

@@ -39,7 +39,7 @@ export function createProductsUrl({
   if (category && category !== "all") url.searchParams.set("category", category);
   if (onlyInStock) url.searchParams.set("stock", "1");
   if (sort && sort !== "default") url.searchParams.set("sort", sort);
-  
+
   url.searchParams.set("page", String(page));
   url.searchParams.set("limit", String(limit));
 
@@ -59,8 +59,15 @@ export function getCategories({ signal } = {}) {
 }
 
 export function getProductsByIds(ids, { signal } = {}) {
-  if (ids.length === 0) return Promise.resolve({ items: [] });
+  if (ids.length === 0) {
+    return Promise.resolve({ items: [] });
+  }
   const url = new URL("/api/products/lookup", window.location.origin);
   url.searchParams.set("ids", ids.join(","));
+  return requestJson(url, { signal });
+}
+
+export function getProductById(productId, { signal } = {}) {
+  const url = new URL(`/api/products/${productId}`, window.location.origin);
   return requestJson(url, { signal });
 }

@@ -39,10 +39,7 @@ function normalizeSnapshot(value) {
 
 export function readCartSnapshot() {
   const raw = localStorage.getItem(CART_STORAGE_KEY);
-
-  if (raw === null) {
-    return createEmptySnapshot();
-  }
+  if (raw === null) return createEmptySnapshot();
 
   let parsed;
   try {
@@ -60,6 +57,5 @@ export function writeCartSnapshot(cart) {
     items: cart.items.map(({ productId, quantity }) => ({ productId, quantity })),
     promoCode: cart.promoCode,
   };
-
   localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(snapshot));
 }

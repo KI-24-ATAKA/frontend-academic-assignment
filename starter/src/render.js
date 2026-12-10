@@ -12,6 +12,20 @@ const productTemplate = document.querySelector("#product-card-template");
 const cartItemTemplate = document.querySelector("#cart-item-template");
 
 export const ui = {
+  screens: {
+    catalog: document.querySelector('#screen-catalog'),
+    product: document.querySelector('#screen-product'),
+    cart: document.querySelector('#screen-cart'),
+    'not-found': document.querySelector('#screen-not-found'),
+  },
+  routeHeadings: {
+    catalog: document.querySelector('#catalog-route-heading'),
+    product: document.querySelector('#product-route-heading'),
+    cart: document.querySelector('#cart-route-heading'),
+    'not-found': document.querySelector('#not-found-route-heading'),
+  },
+  routeLinks: [...document.querySelectorAll('[data-route-link]')],
+  currentRoute: document.querySelector('#current-route'),
   filtersForm,
   promoForm: document.querySelector("#promo-form"),
   search: document.querySelector("#catalog-query"),
@@ -54,6 +68,27 @@ export const ui = {
   promoMessage: document.querySelector("#promo-message"),
   clearCart: document.querySelector("#clear-cart"),
   apiScenario: document.querySelector("#api-scenario"),
+  productRuntime: document.querySelector('#product-runtime'),
+  productLoading: document.querySelector('#product-loading'),
+  productError: document.querySelector('#product-error'),
+  productErrorMessage: document.querySelector('#product-error-message'),
+  productRetry: document.querySelector('#product-retry'),
+  productNotFound: document.querySelector('#product-not-found'),
+  productContent: document.querySelector('#product-content'),
+  productBackLink: document.querySelector('#product-back-link'),
+  productVisual: document.querySelector('[data-field="product-visual"]'),
+  productIcon: document.querySelector('[data-field="product-icon"]'),
+  productBrand: document.querySelector('[data-field="product-brand"]'),
+  productCategory: document.querySelector('[data-field="product-category"]'),
+  productTitle: document.querySelector('[data-field="product-title"]'),
+  productDescription: document.querySelector('[data-field="product-description"]'),
+  productTags: document.querySelector('[data-field="product-tags"]'),
+  productRating: document.querySelector('[data-field="product-rating"]'),
+  productStock: document.querySelector('[data-field="product-stock"]'),
+  productRequestPath: document.querySelector('#product-request-path'),
+  productPrice: document.querySelector('[data-field="product-price"]'),
+  productAddToCart: document.querySelector('#product-add-to-cart'),
+  productCartLabel: document.querySelector('[data-field="product-cart-label"]'),
   liveStatus: document.querySelector("#live-status"),
 };
 
@@ -120,18 +155,32 @@ function createProductCard(product, cart) {
     rating: card.querySelector('[data-field="rating"]'),
     stock: card.querySelector('[data-field="stock"]'),
     price: card.querySelector('[data-field="price"]'),
+    detailsLink: card.querySelector('[data-field="details-link"]'),
+    detailsButton: card.querySelector('[data-field="details-button"]'),
     addButton: card.querySelector('[data-action="add-to-cart"]'),
     cartLabel: card.querySelector('[data-field="cart-label"]'),
   };
 
   card.dataset.productId = product.id;
 
+  const detailsUrl = `/catalog/${product.id}`;
+
   fields.visual.dataset.accent = product.accent;
   fields.icon.textContent = CATEGORY_META[product.category]?.icon ?? "•";
   fields.brand.textContent = product.brand;
   fields.category.textContent =
     CATEGORY_META[product.category]?.label ?? product.category;
-  fields.title.textContent = product.title;
+  
+  if (fields.title) fields.title.textContent = product.title;
+  if (fields.detailsLink) {
+    fields.detailsLink.textContent = product.title;
+    fields.detailsLink.href = detailsUrl;
+  }
+  if (fields.detailsButton) {
+    fields.detailsButton.href = detailsUrl;
+    fields.detailsButton.setAttribute("aria-label", `Подробнее: ${product.title}`);
+  }
+
   fields.description.textContent = product.description;
   fields.tags.replaceChildren(...product.tags.map(createTag));
   fields.rating.textContent = product.rating.toFixed(1);
@@ -194,6 +243,29 @@ function createCartItem(cartItem) {
   fields.removeLabel.textContent = `Удалить товар: ${cartItem.title}`;
 
   return element;
+}
+
+function renderRoute(route) {
+  Object.entries(ui.screens).forEach(([name, screen]) => {
+    screen.hidden = name !== route.name;
+  });
+
+  const routeLabel = `${route.url.pathname}${route.url.search}`;
+  ui.currentRoute.textContent = routeLabel;
+  ui.currentRoute.title = routeLabel;
+
+  ui.routeLinks.forEach((link) => {
+    const linkRoute = link.dataset.routeLink;
+    const isCurrent =
+      linkRoute === route.name ||
+      (linkRoute === 'catalog' && route.name === 'product');
+
+    if (isCurrent) {
+      link.setAttribute('aria-current', 'page');
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  });
 }
 
 function renderNetwork(catalog) {
@@ -282,6 +354,61 @@ function renderCatalogView(catalog, cart) {
   }
 }
 
+function renderProduct(productState, cart, catalogReturnUrl) {
+  const isLoading = productState.status === 'loading';
+  const isError = productState.status === 'error';
+  const isNotFound = productState.status === 'not-found';
+  const isSuccess = productState.status === 'success';
+
+  ui.productRuntime.setAttribute('aria-busy', String(isLoading));
+  ui.productLoading.hidden = !isLoading;
+  ui.productError.hidden = !isError;
+  ui.productNotFound.hidden = !isNotFound;
+  ui.productContent.hidden = !isSuccess;
+  ui.productBackLink.href = catalogReturnUrl || '/catalog';
+
+  if (isError) {
+    ui.productErrorMessage.textContent = productState.error;
+  }
+
+  if (!isSuccess || !productState.data) {
+    return;
+  }
+
+  const product = productState.data;
+  const cartItem = cart.items.find((item) => item.productId === product.id);
+  const categoryMeta = CATEGORY_META[product.category] ?? {
+    label: product.category,
+    icon: '•',
+  };
+
+  ui.productVisual.dataset.accent = product.accent;
+  ui.productIcon.textContent = categoryMeta.icon;
+  ui.productBrand.textContent = product.brand;
+  ui.productCategory.textContent = categoryMeta.label;
+  ui.productTitle.textContent = product.title;
+  ui.productDescription.textContent = product.description;
+  ui.productTags.replaceChildren(...product.tags.map(createTag));
+  ui.productRating.textContent = product.rating.toFixed(1);
+  ui.productPrice.textContent = formatMoney(product.price);
+  ui.productRequestPath.textContent = productState.requestPath;
+
+  if (product.stock > 0) {
+    ui.productStock.textContent = `В наличии: ${product.stock}`;
+  } else {
+    ui.productStock.textContent = 'Нет в наличии';
+  }
+
+  const reachedLimit = cartItem?.quantity >= product.stock;
+  ui.productAddToCart.disabled = product.stock === 0 || reachedLimit;
+  ui.productAddToCart.dataset.state = cartItem ? 'added' : 'default';
+  ui.productCartLabel.textContent = reachedLimit
+    ? `Максимум: ${product.stock}`
+    : cartItem
+      ? `В корзине: ${cartItem.quantity}`
+      : 'Добавить в корзину';
+}
+
 function renderCart(cart) {
   const summary = getCartSummary(cart);
   const items = cart.items.map(createCartItem);
@@ -322,10 +449,25 @@ function renderCartStatus(cartStatus) {
 }
 
 export function render(state) {
+  renderRoute(state.route);
   renderNetwork(state.catalog);
   renderCatalogView(state.catalog, state.cart);
+  renderProduct(state.product, state.cart, state.catalogReturnUrl);
   renderCart(state.cart);
   renderCartStatus(state.cartStatus);
+}
+
+export function focusRouteHeading(routeName) {
+  const heading = ui.routeHeadings[routeName];
+
+  if (!heading) {
+    return;
+  }
+
+  requestAnimationFrame(() => {
+    heading.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  });
 }
 
 export function announce(message) {
