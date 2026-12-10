@@ -35,7 +35,7 @@ let state = {
   filters: { ...DEFAULT_FILTERS },
   scenario: "normal",
   catalog: {
-    status: "idle",
+    status: "idle", // idle | loading | success | empty | error
     items: [],
     summary: null,
     page: 0,
@@ -47,17 +47,12 @@ let state = {
     loadMoreError: null,
     requestPath: "",
   },
-  cart: {
-    items: [],
-    promoCode: null,
-  },
-  cartStatus: "loading",
+  cart: { items: [], promoCode: null },
+  cartStatus: "loading", // loading | success | error
 };
 
 function getErrorMessage(error) {
-  return error instanceof Error
-    ? error.message
-    : "Произошла неизвестная ошибка.";
+  return error instanceof Error ? error.message : "Произошла неизвестная ошибка.";
 }
 
 function getRequestParams(page) {
@@ -69,14 +64,123 @@ function getRequestParams(page) {
   };
 }
 
+// --- Основной lifecycle каталога ---
 async function loadCatalog({ mode = "replace" } = {}) {
-  // TODO: реализуйте единый lifecycle для первой загрузки и догрузки.
-  // Контракт состояний и результата API описан в TASK.md.
-  console.log("loadCatalog() получил режим:", mode);
-  console.log("Текущие фильтры:", state.filters);
-  console.log("Текущее состояние каталога:", state.catalog);
+  const isAppend = mode === "append";
 
+  if (isAppend) {
+    if (!state.catalog.hasNextPage || state.catalog.isLoadingMore) return;
+  }
+
+  catalogRequestController?.abort();
+
+  const controller = new AbortController();
+  catalogRequestController = controller;
+
+  const page = isAppend ? state.catalog.page + 1 : 1;
+  const requestParams = getRequestParams(page);
+  const requestUrl = createProductsUrl(requestParams);
+  const requestPath = `${requestUrl.pathname}${requestUrl.search}`;
+
+  if (isAppend) {
+    state = {
+      ...state,
+      catalog: {
+        ...state.catalog,
+        isLoadingMore: true,
+        loadMoreError: null,
+        requestPath,
+      },
+    };
+  } else {
+    state = {
+      ...state,
+      catalog: {
+        ...state.catalog,
+        status: "loading",
+        items: [],
+        summary: null,
+        page: 0,
+        totalPages: 0,
+        totalItems: 0,
+        hasNextPage: false,
+        error: null,
+        isLoadingMore: false,
+        loadMoreError: null,
+        requestPath,
+      },
+    };
+  }
   render(state);
+
+  try {
+    const result = await getProducts({
+      ...requestParams,
+      signal: controller.signal,
+    });
+
+    if (catalogRequestController !== controller) return;
+
+    const items = isAppend
+      ? [...state.catalog.items, ...result.items]
+      : result.items;
+
+    const status = items.length === 0 ? "empty" : "success";
+
+    state = {
+      ...state,
+      catalog: {
+        ...state.catalog,
+        status,
+        items,
+        summary: result.summary,
+        page: result.pagination.page,
+        totalPages: result.pagination.totalPages,
+        totalItems: result.pagination.totalItems,
+        hasNextPage: result.pagination.hasNextPage,
+        error: null,
+        isLoadingMore: false,
+        loadMoreError: null,
+      },
+    };
+    render(state);
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    if (catalogRequestController !== controller) return;
+
+    if (isAppend) {
+      state = {
+        ...state,
+        catalog: {
+          ...state.catalog,
+          isLoadingMore: false,
+          loadMoreError: getErrorMessage(error),
+        },
+      };
+    } else {
+      state = {
+        ...state,
+        catalog: {
+          ...state.catalog,
+          status: "error",
+          items: [],
+          summary: null,
+          page: 0,
+          totalPages: 0,
+          totalItems: 0,
+          hasNextPage: false,
+          error: getErrorMessage(error),
+          isLoadingMore: false,
+          loadMoreError: null,
+        },
+      };
+    }
+    render(state);
+  } finally {
+    if (catalogRequestController === controller) {
+      catalogRequestController = null;
+    }
+  }
 }
 
 const debouncedReloadCatalog = debounce(() => {
@@ -84,11 +188,7 @@ const debouncedReloadCatalog = debounce(() => {
 }, 350);
 
 function commitFilters(nextFilters, historyMode, { debounced = false } = {}) {
-  state = {
-    ...state,
-    filters: nextFilters,
-  };
-
+  state = { ...state, filters: nextFilters };
   syncFilterControls(state.filters);
   writeFiltersToHistory(state.filters, historyMode);
 
@@ -101,70 +201,101 @@ function commitFilters(nextFilters, historyMode, { debounced = false } = {}) {
 }
 
 function commitCart(nextCart, message) {
-  state = {
-    ...state,
-    cart: nextCart,
-    cartStatus: "success",
-  };
-
-  // ПЕРЕНОС из 3.4: сохраните state.cart через writeCartSnapshot().
+  state = { ...state, cart: nextCart, cartStatus: "success" };
+  writeCartSnapshot(state.cart);
   render(state);
   announce(message);
 }
 
+// --- Обработчики ---
 function handleSearchInput() {
-  // TODO: прочитайте форму, обновите filters и URL через replaceState(),
-  // отмените выполняющийся запрос и вызовите debouncedReloadCatalog().
-  const event = "input";
-  console.log("Событие поиска:", event, readCatalogOptions());
+  const filters = readCatalogOptions();
+  commitFilters(filters, "replace", { debounced: true });
 }
 
-// ПЕРЕНОС из 3.4: handleDiscreteFilterChange() — без изменений.
 function handleDiscreteFilterChange() {
-  throw new Error("Перенесите handleDiscreteFilterChange() из задания 3.4");
+  commitFilters(readCatalogOptions(), "push");
 }
 
-// ПЕРЕНОС из 3.4: handleResetFilters() — форма теперь ui.filtersForm.
 function handleResetFilters() {
-  throw new Error("Перенесите handleResetFilters() из задания 3.4");
+  ui.filtersForm.reset();
+  commitFilters({ ...DEFAULT_FILTERS }, "push");
 }
 
-// ПЕРЕНОС из 3.4: handlePopState() — вместо render() загрузите каталог заново (TASK.md, шаг 0).
 function handlePopState() {
-  throw new Error("Перенесите handlePopState() из задания 3.4");
+  const url = new URL(window.location.href);
+  const filters = readFiltersFromUrl(url, availableCategories);
+  state = { ...state, filters };
+  syncFilterControls(state.filters);
+  loadCatalog({ mode: "replace" });
 }
 
 function handleLoadMore() {
-  // TODO: проверьте hasNextPage и isLoadingMore,
-  // затем вызовите loadCatalog({ mode: "append" }).
-  console.log("Пагинация:", state.catalog);
+  if (!state.catalog.hasNextPage || state.catalog.isLoadingMore) return;
+  loadCatalog({ mode: "append" });
 }
 
-// ПЕРЕНОС из 3.4: handleCatalogClick() — товар ищется в state.catalog.items.
 function handleCatalogClick(event) {
-  throw new Error("Перенесите handleCatalogClick() из задания 3.4");
+  if (!(event.target instanceof Element)) return;
+  const actionButton = event.target.closest('[data-action="add-to-cart"]');
+  if (!actionButton) return;
+  const productCard = actionButton.closest("[data-product-id]");
+  if (!productCard) return;
+  
+  const productId = Number(productCard.dataset.productId);
+  const product = state.catalog.items.find((item) => item.id === productId);
+  if (!product) return;
+
+  commitCart(addItem(state.cart, product), `Добавлено: ${product.title}`);
 }
 
-// ПЕРЕНОС из 3.4: handleCartClick() — без изменений.
 function handleCartClick(event) {
-  throw new Error("Перенесите handleCartClick() из задания 3.4");
+  if (!(event.target instanceof Element)) return;
+  const actionButton = event.target.closest("[data-action]");
+  if (!actionButton) return;
+  const cartElement = actionButton.closest("[data-product-id]");
+  if (!cartElement) return;
+
+  const productId = Number(cartElement.dataset.productId);
+  const cartItem = state.cart.items.find((item) => item.productId === productId);
+  if (!cartItem) return;
+
+  const action = actionButton.dataset.action;
+  if (action === "increase-quantity") {
+    commitCart(changeQuantity(state.cart, productId, cartItem.quantity + 1), `Увеличено: ${cartItem.title}`);
+  } else if (action === "decrease-quantity") {
+    commitCart(changeQuantity(state.cart, productId, cartItem.quantity - 1), `Уменьшено: ${cartItem.title}`);
+  } else if (action === "remove-item") {
+    commitCart(removeItem(state.cart, productId), `Удалено: ${cartItem.title}`);
+  }
 }
 
-// ПЕРЕНОС из 3.4: handlePromoSubmit() — форма теперь ui.promoForm.
 function handlePromoSubmit(event) {
-  throw new Error("Перенесите handlePromoSubmit() из задания 3.4");
+  event.preventDefault();
+  const formData = new FormData(ui.promoForm);
+  const values = Object.fromEntries(formData);
+  const nextCart = applyPromoCode(state.cart, values.promoCode);
+
+  if (nextCart.promoCode) {
+    commitCart(nextCart, `Промокод применён: ${nextCart.promoCode}`);
+    ui.promoMessage.textContent = `Промокод ${nextCart.promoCode} применён`;
+    ui.promoMessage.dataset.state = "success";
+  } else {
+    commitCart(nextCart, "Промокод не найден");
+    ui.promoMessage.textContent = "Такой промокод не найден";
+    ui.promoMessage.dataset.state = "error";
+  }
 }
 
-// ПЕРЕНОС из 3.4: handleClearCart() — форма теперь ui.promoForm.
 function handleClearCart() {
-  throw new Error("Перенесите handleClearCart() из задания 3.4");
+  commitCart({ items: [], promoCode: null }, "Корзина очищена");
+  ui.promoForm.reset();
+  ui.promoMessage.textContent = "";
+  ui.promoMessage.dataset.state = "";
 }
 
 function handleScenarioChange() {
-  state = {
-    ...state,
-    scenario: ui.apiScenario.value,
-  };
+  state = { ...state, scenario: ui.apiScenario.value };
   loadCatalog({ mode: "replace" });
 }
 
@@ -173,11 +304,7 @@ async function restoreCart() {
   const ids = snapshot.items.map((item) => item.productId);
 
   if (ids.length === 0) {
-    state = {
-      ...state,
-      cart: { items: [], promoCode: snapshot.promoCode },
-      cartStatus: "success",
-    };
+    state = { ...state, cart: { items: [], promoCode: snapshot.promoCode }, cartStatus: "success" };
     render(state);
     return;
   }
@@ -185,42 +312,27 @@ async function restoreCart() {
   try {
     const result = await getProductsByIds(ids);
     const cart = hydrateCart(snapshot, result.items);
-
-    state = {
-      ...state,
-      cart,
-      cartStatus: "success",
-    };
+    state = { ...state, cart, cartStatus: "success" };
     writeCartSnapshot(cart);
   } catch (error) {
     console.error("Не удалось восстановить корзину:", error);
-    state = {
-      ...state,
-      cart: { items: [], promoCode: null },
-      cartStatus: "error",
-    };
+    state = { ...state, cart: { items: [], promoCode: null }, cartStatus: "error" };
   }
-
   render(state);
 }
 
 async function loadCategories() {
   try {
     const categories = await getCategories();
-    availableCategories = categories.map((category) => category.value);
+    availableCategories = categories.map((c) => c.value);
     renderCategoryOptions(categories);
   } catch (error) {
     console.error("Не удалось получить категории:", error);
-    const fallbackCategories = Object.entries(CATEGORY_META).map(
-      ([value, meta]) => ({
-        value,
-        label: meta.label,
-        icon: meta.icon,
-        count: 0,
-      }),
-    );
+    const fallback = Object.entries(CATEGORY_META).map(([value, meta]) => ({
+      value, label: meta.label, icon: meta.icon, count: 0,
+    }));
     availableCategories = [...AVAILABLE_CATEGORIES];
-    renderCategoryOptions(fallbackCategories);
+    renderCategoryOptions(fallback);
   }
 }
 
@@ -230,10 +342,7 @@ async function bootstrap() {
 
   state = {
     ...state,
-    filters: readFiltersFromUrl(
-      new URL(window.location.href),
-      availableCategories,
-    ),
+    filters: readFiltersFromUrl(new URL(window.location.href), availableCategories),
   };
   syncFilterControls(state.filters);
   render(state);
@@ -242,18 +351,22 @@ async function bootstrap() {
   loadCatalog({ mode: "replace" });
 }
 
-ui.filtersForm.addEventListener("submit", (event) => event.preventDefault());
+// --- Инициализация и Listeners ---
+ui.filtersForm.addEventListener("submit", (e) => e.preventDefault());
 ui.search.addEventListener("input", handleSearchInput);
 ui.category.addEventListener("change", handleDiscreteFilterChange);
 ui.onlyInStock.addEventListener("change", handleDiscreteFilterChange);
 ui.sort.addEventListener("change", handleDiscreteFilterChange);
 ui.resetFilters.addEventListener("click", handleResetFilters);
-// ПЕРЕНОС из 3.4: четыре listeners каталога, корзины, промокода и очистки.
-// Форма промокода теперь ui.promoForm.
 ui.catalogRetry.addEventListener("click", () => loadCatalog({ mode: "replace" }));
 ui.loadMore.addEventListener("click", handleLoadMore);
 ui.loadMoreRetry.addEventListener("click", handleLoadMore);
 ui.apiScenario.addEventListener("change", handleScenarioChange);
 window.addEventListener("popstate", handlePopState);
+
+ui.grid.addEventListener("click", handleCatalogClick);
+ui.cartList.addEventListener("click", handleCartClick);
+ui.promoForm.addEventListener("submit", handlePromoSubmit);
+ui.clearCart.addEventListener("click", handleClearCart);
 
 bootstrap();

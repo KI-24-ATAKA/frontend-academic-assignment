@@ -13,17 +13,63 @@ const ALLOWED_SORTS = new Set([
   "title-asc",
 ]);
 
-// ПЕРЕНОС из 3.4: readFiltersFromUrl() — без изменений.
 export function readFiltersFromUrl(url, availableCategories) {
-  throw new Error("Перенесите readFiltersFromUrl() из задания 3.4");
+  const params = url.searchParams;
+
+  const rawQuery = params.get("query");
+  const query = rawQuery === null ? DEFAULT_FILTERS.query : rawQuery.trim();
+
+  const rawCategory = params.get("category");
+  const category =
+    rawCategory && availableCategories.includes(rawCategory)
+      ? rawCategory
+      : DEFAULT_FILTERS.category;
+
+  const onlyInStock = params.get("stock") === "1";
+
+  const rawSort = params.get("sort");
+  const sort =
+    rawSort && ALLOWED_SORTS.has(rawSort) ? rawSort : DEFAULT_FILTERS.sort;
+
+  return { query, category, onlyInStock, sort };
 }
 
-// ПЕРЕНОС из 3.4: createUrlWithFilters() — без изменений.
 export function createUrlWithFilters(filters, currentUrl) {
-  throw new Error("Перенесите createUrlWithFilters() из задания 3.4");
+  const url = new URL(currentUrl);
+
+  if (filters.query) {
+    url.searchParams.set("query", filters.query);
+  } else {
+    url.searchParams.delete("query");
+  }
+
+  if (filters.category && filters.category !== DEFAULT_FILTERS.category) {
+    url.searchParams.set("category", filters.category);
+  } else {
+    url.searchParams.delete("category");
+  }
+
+  if (filters.onlyInStock) {
+    url.searchParams.set("stock", "1");
+  } else {
+    url.searchParams.delete("stock");
+  }
+
+  if (filters.sort && filters.sort !== DEFAULT_FILTERS.sort) {
+    url.searchParams.set("sort", filters.sort);
+  } else {
+    url.searchParams.delete("sort");
+  }
+
+  return url;
 }
 
-// ПЕРЕНОС из 3.4: writeFiltersToHistory() — без изменений.
 export function writeFiltersToHistory(filters, mode = "replace") {
-  throw new Error("Перенесите writeFiltersToHistory() из задания 3.4");
+  const nextUrl = createUrlWithFilters(filters, window.location.href);
+
+  if (mode === "push") {
+    history.pushState({ filters }, "", nextUrl);
+  } else {
+    history.replaceState({ filters }, "", nextUrl);
+  }
 }

@@ -78,21 +78,25 @@ export function renderCategoryOptions(categories) {
     ...dynamicOptions,
   );
 
-  ui.category.value = categories.some(
-    (category) => category.value === previousValue,
-  )
+  ui.category.value = categories.some((c) => c.value === previousValue)
     ? previousValue
     : "all";
 }
 
-// ПЕРЕНОС из 3.4: readCatalogOptions() — добавьте export.
 export function readCatalogOptions() {
-  throw new Error("Перенесите readCatalogOptions() из задания 3.4");
+  return {
+    query: ui.search.value.trim(),
+    category: ui.category.value,
+    onlyInStock: ui.onlyInStock.checked,
+    sort: ui.sort.value,
+  };
 }
 
-// ПЕРЕНОС из 3.4: syncFilterControls() — добавьте export.
 export function syncFilterControls(filters) {
-  throw new Error("Перенесите syncFilterControls() из задания 3.4");
+  ui.search.value = filters.query;
+  ui.category.value = filters.category;
+  ui.onlyInStock.checked = filters.onlyInStock;
+  ui.sort.value = filters.sort;
 }
 
 function createTag(tag) {
@@ -102,14 +106,94 @@ function createTag(tag) {
   return item;
 }
 
-// ПЕРЕНОС из 3.4: createProductCard() — с доработкой (TASK.md, шаг 0).
 function createProductCard(product, cart) {
-  throw new Error("Перенесите createProductCard() из задания 3.4");
+  const card = productTemplate.content.firstElementChild.cloneNode(true);
+
+  const fields = {
+    visual: card.querySelector('[data-field="visual"]'),
+    icon: card.querySelector('[data-field="icon"]'),
+    brand: card.querySelector('[data-field="brand"]'),
+    category: card.querySelector('[data-field="category"]'),
+    title: card.querySelector('[data-field="title"]'),
+    description: card.querySelector('[data-field="description"]'),
+    tags: card.querySelector('[data-field="tags"]'),
+    rating: card.querySelector('[data-field="rating"]'),
+    stock: card.querySelector('[data-field="stock"]'),
+    price: card.querySelector('[data-field="price"]'),
+    addButton: card.querySelector('[data-action="add-to-cart"]'),
+    cartLabel: card.querySelector('[data-field="cart-label"]'),
+  };
+
+  card.dataset.productId = product.id;
+
+  fields.visual.dataset.accent = product.accent;
+  fields.icon.textContent = CATEGORY_META[product.category]?.icon ?? "•";
+  fields.brand.textContent = product.brand;
+  fields.category.textContent =
+    CATEGORY_META[product.category]?.label ?? product.category;
+  fields.title.textContent = product.title;
+  fields.description.textContent = product.description;
+  fields.tags.replaceChildren(...product.tags.map(createTag));
+  fields.rating.textContent = product.rating.toFixed(1);
+  fields.stock.textContent =
+    product.stock > 0 ? `В наличии: ${product.stock}` : "Нет в наличии";
+  fields.stock.dataset.state = product.stock > 0 ? "available" : "empty";
+  fields.price.textContent = formatMoney(product.price);
+
+  const cartItem = cart.items.find((item) => item.productId === product.id);
+  const reachedLimit = cartItem?.quantity >= product.stock;
+
+  fields.addButton.disabled = product.stock === 0 || reachedLimit;
+  fields.addButton.dataset.state = cartItem ? "added" : "default";
+  fields.cartLabel.textContent = reachedLimit
+    ? `Максимум: ${product.stock}`
+    : cartItem
+      ? `В корзине: ${cartItem.quantity}`
+      : "В корзину";
+  fields.addButton.setAttribute(
+    "aria-label",
+    reachedLimit
+      ? `${product.title}: достигнуто доступное количество ${product.stock}`
+      : cartItem
+        ? `${product.title}: в корзине ${cartItem.quantity}`
+        : `Добавить ${product.title} в корзину`,
+  );
+
+  return card;
 }
 
-// ПЕРЕНОС из 3.4: createCartItem() — с доработкой (TASK.md, шаг 0).
 function createCartItem(cartItem) {
-  throw new Error("Перенесите createCartItem() из задания 3.4");
+  const element = cartItemTemplate.content.firstElementChild.cloneNode(true);
+
+  element.dataset.productId = cartItem.productId;
+
+  const fields = {
+    title: element.querySelector('[data-field="title"]'),
+    unitPrice: element.querySelector('[data-field="unit-price"]'),
+    quantity: element.querySelector('[data-field="quantity"]'),
+    lineTotal: element.querySelector('[data-field="line-total"]'),
+    decreaseButton: element.querySelector('[data-field="decrease-button"]'),
+    increaseButton: element.querySelector('[data-field="increase-button"]'),
+    removeLabel: element.querySelector('[data-field="remove-label"]'),
+  };
+
+  fields.title.textContent = cartItem.title;
+  fields.unitPrice.textContent = `${formatMoney(cartItem.price)} / шт.`;
+  fields.quantity.textContent = cartItem.quantity;
+  fields.lineTotal.textContent = formatMoney(cartItem.price * cartItem.quantity);
+
+  fields.decreaseButton.setAttribute(
+    "aria-label",
+    `Уменьшить количество: ${cartItem.title}`,
+  );
+  fields.increaseButton.setAttribute(
+    "aria-label",
+    `Увеличить количество: ${cartItem.title}`,
+  );
+  fields.increaseButton.disabled = cartItem.quantity >= cartItem.stock;
+  fields.removeLabel.textContent = `Удалить товар: ${cartItem.title}`;
+
+  return element;
 }
 
 function renderNetwork(catalog) {
@@ -133,9 +217,9 @@ function renderNetwork(catalog) {
   ui.loadedStatus.textContent = `${catalog.items.length} из ${catalog.totalItems}`;
 }
 
-// ПЕРЕНОС из 3.4: renderCatalog() — только создание карточек (TASK.md, шаг 0).
 function renderCatalog(items, cart) {
-  throw new Error("Перенесите renderCatalog() из задания 3.4");
+  const cards = items.map((product) => createProductCard(product, cart));
+  ui.grid.replaceChildren(...cards);
 }
 
 function renderCatalogView(catalog, cart) {
@@ -198,9 +282,30 @@ function renderCatalogView(catalog, cart) {
   }
 }
 
-// ПЕРЕНОС из 3.4: renderCart() — без изменений.
 function renderCart(cart) {
-  throw new Error("Перенесите renderCart() из задания 3.4");
+  const summary = getCartSummary(cart);
+  const items = cart.items.map(createCartItem);
+
+  ui.cartList.replaceChildren(...items);
+
+  ui.cartEmpty.hidden = cart.items.length > 0;
+  ui.cartList.hidden = cart.items.length === 0;
+
+  ui.headerCartCount.textContent = summary.itemsCount;
+  ui.cartItemsCount.textContent = summary.itemsCount;
+
+  ui.cartSubtotal.textContent = formatMoney(summary.subtotal);
+  ui.cartDiscount.textContent = `−${formatMoney(summary.discount)}`;
+  ui.cartDiscountRow.hidden = summary.discount === 0;
+  ui.cartTotal.textContent = formatMoney(summary.total);
+
+  ui.clearCart.disabled = cart.items.length === 0;
+
+  if (cart.promoCode) {
+    ui.promoCurrent.textContent = `Применён промокод: ${cart.promoCode}`;
+  } else {
+    ui.promoCurrent.textContent = "Доступны STUDENT10 и SALE20";
+  }
 }
 
 function renderCartStatus(cartStatus) {

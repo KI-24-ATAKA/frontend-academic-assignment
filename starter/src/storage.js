@@ -3,10 +3,7 @@ export const CART_STORAGE_KEY = "frontend-course.desklab-cart.v1";
 const ALLOWED_PROMO_CODES = new Set(["STUDENT10", "SALE20"]);
 
 function createEmptySnapshot() {
-  return {
-    items: [],
-    promoCode: null,
-  };
+  return { items: [], promoCode: null };
 }
 
 function normalizeSnapshot(value) {
@@ -40,12 +37,29 @@ function normalizeSnapshot(value) {
   };
 }
 
-// ПЕРЕНОС из 3.4: readCartFromStorage() → новое имя readCartSnapshot() (TASK.md, шаг 0).
 export function readCartSnapshot() {
-  throw new Error("Перенесите readCartFromStorage() из задания 3.4");
+  const raw = localStorage.getItem(CART_STORAGE_KEY);
+
+  if (raw === null) {
+    return createEmptySnapshot();
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    localStorage.removeItem(CART_STORAGE_KEY);
+    return createEmptySnapshot();
+  }
+
+  return normalizeSnapshot(parsed);
 }
 
-// ПЕРЕНОС из 3.4: writeCartToStorage() → новое имя writeCartSnapshot().
 export function writeCartSnapshot(cart) {
-  throw new Error("Перенесите writeCartToStorage() из задания 3.4");
+  const snapshot = {
+    items: cart.items.map(({ productId, quantity }) => ({ productId, quantity })),
+    promoCode: cart.promoCode,
+  };
+
+  localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(snapshot));
 }
