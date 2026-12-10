@@ -15,51 +15,71 @@ async function readErrorMessage(response) {
   }
 }
 
+// ПЕРЕНОС из 3.5: requestJson() — без изменений.
 export async function requestJson(url, { signal } = {}) {
-  // TODO: выполните fetch(), передайте signal, проверьте response.ok
-  // и верните результат response.json().
-  console.log("URL запроса:", url.href);
-  console.log("AbortSignal запроса:", signal);
+  throw new Error("Перенесите requestJson() из задания 3.5");
+}
 
-  const response = await fetch(url, {
-    signal,
-    headers: {
-      Accept: "application/json",
-    },
+export function createProductsUrl({
+  query = "",
+  category = "all",
+  onlyInStock = false,
+  sort = "default",
+  page = 1,
+  limit = 6,
+  scenario = "normal",
+} = {}) {
+  // TODO: создайте URL /api/products и запишите непустые параметры
+  // через url.searchParams. page и limit должны передаваться всегда.
+  console.log("Параметры запроса каталога:", {
+    query,
+    category,
+    onlyInStock,
+    sort,
+    page,
+    limit,
+    scenario,
   });
 
-  if (!response.ok) {
-    const message = await readErrorMessage(response);
-    throw new ApiError(message, response.status);
+  return new URL("/api/products", window.location.origin);
+}
+
+export function getProducts({ signal, ...params } = {}) {
+  // TODO: получите URL через createProductsUrl() и передайте его
+  // в перенесённую requestJson(). Не забудьте AbortSignal.
+  console.log("getProducts() получил:", params, signal);
+
+  return Promise.resolve({
+    items: [],
+    summary: {
+      count: 0,
+      inStockCount: 0,
+      averageRating: 0,
+      minPrice: 0,
+      maxPrice: 0,
+    },
+    pagination: {
+      page: 1,
+      limit: params.limit ?? 6,
+      totalItems: 0,
+      totalPages: 0,
+      hasNextPage: false,
+    },
+  });
+}
+
+export function getCategories({ signal } = {}) {
+  const url = new URL("/api/categories", window.location.origin);
+  return requestJson(url, { signal });
+}
+
+export function getProductsByIds(ids, { signal } = {}) {
+  if (ids.length === 0) {
+    return Promise.resolve({ items: [] });
   }
 
-  return response.json();
-}
-
-export function getEvents({ scenario = "normal", signal } = {}) {
-  const url = new URL("/api/events", window.location.origin);
-
-  // TODO: добавьте query-параметр scenario и вызовите requestJson().
-  console.log("Сценарий списка:", scenario);
-
-  url.searchParams.set("scenario", scenario);
+  const url = new URL("/api/products/lookup", window.location.origin);
+  url.searchParams.set("ids", ids.join(","));
 
   return requestJson(url, { signal });
 }
-
-export function getEventDetails(
-  eventId,
-  { scenario = "normal", signal } = {},
-) {
-  const url = new URL(`/api/events/${eventId}`, window.location.origin);
-
-  // TODO: добавьте query-параметр scenario и вызовите requestJson().
-  console.log("ID события:", eventId);
-  console.log("Сценарий подробностей:", scenario);
-
-  url.searchParams.set("scenario", scenario);
-
-  return requestJson(url, { signal });
-}
-
-export { readErrorMessage };

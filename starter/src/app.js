@@ -1,222 +1,259 @@
-import { ApiError, getEventDetails, getEvents } from "./api.js";
-import { renderApp, ui } from "./render.js";
+import {
+  createProductsUrl,
+  getCategories,
+  getProducts,
+  getProductsByIds,
+} from "./api.js";
+import {
+  addItem,
+  applyPromoCode,
+  changeQuantity,
+  hydrateCart,
+  removeItem,
+} from "./cart.js";
+import { AVAILABLE_CATEGORIES, CATEGORY_META, PAGE_SIZE } from "./catalog-meta.js";
+import { debounce } from "./debounce.js";
+import {
+  announce,
+  readCatalogOptions,
+  render,
+  renderCategoryOptions,
+  syncFilterControls,
+  ui,
+} from "./render.js";
+import { readCartSnapshot, writeCartSnapshot } from "./storage.js";
+import {
+  DEFAULT_FILTERS,
+  readFiltersFromUrl,
+  writeFiltersToHistory,
+} from "./url-state.js";
+
+let catalogRequestController = null;
+let availableCategories = [...AVAILABLE_CATEGORIES];
 
 let state = {
-  list: {
+  filters: { ...DEFAULT_FILTERS },
+  scenario: "normal",
+  catalog: {
     status: "idle",
     items: [],
+    summary: null,
+    page: 0,
+    totalPages: 0,
+    totalItems: 0,
+    hasNextPage: false,
     error: null,
+    isLoadingMore: false,
+    loadMoreError: null,
+    requestPath: "",
   },
-  details: {
-    status: "idle",
-    selectedId: null,
-    data: null,
-    error: null,
+  cart: {
+    items: [],
+    promoCode: null,
   },
+  cartStatus: "loading",
 };
 
-let listRequestController = null;
-let detailsRequestController = null;
-
 function getErrorMessage(error) {
-  if (error instanceof ApiError) {
-    return error.message;
-  }
-
-  return "Произошла непредвиденная ошибка. Попробуйте ещё раз.";
+  return error instanceof Error
+    ? error.message
+    : "Произошла неизвестная ошибка.";
 }
 
-function isAbortError(error) {
-  return error instanceof DOMException && error.name === "AbortError";
+function getRequestParams(page) {
+  return {
+    ...state.filters,
+    page,
+    limit: PAGE_SIZE,
+    scenario: state.scenario,
+  };
 }
 
-function setListState(patch) {
+async function loadCatalog({ mode = "replace" } = {}) {
+  // TODO: реализуйте единый lifecycle для первой загрузки и догрузки.
+  // Контракт состояний и результата API описан в TASK.md.
+  console.log("loadCatalog() получил режим:", mode);
+  console.log("Текущие фильтры:", state.filters);
+  console.log("Текущее состояние каталога:", state.catalog);
+
+  render(state);
+}
+
+const debouncedReloadCatalog = debounce(() => {
+  loadCatalog({ mode: "replace" });
+}, 350);
+
+function commitFilters(nextFilters, historyMode, { debounced = false } = {}) {
   state = {
     ...state,
-    list: {
-      ...state.list,
-      ...patch,
-    },
+    filters: nextFilters,
   };
 
-  renderApp(state);
+  syncFilterControls(state.filters);
+  writeFiltersToHistory(state.filters, historyMode);
+
+  if (debounced) {
+    catalogRequestController?.abort();
+    debouncedReloadCatalog();
+  } else {
+    loadCatalog({ mode: "replace" });
+  }
 }
 
-function setDetailsState(patch) {
+function commitCart(nextCart, message) {
   state = {
     ...state,
-    details: {
-      ...state.details,
-      ...patch,
-    },
+    cart: nextCart,
+    cartStatus: "success",
   };
 
-  renderApp(state);
+  // ПЕРЕНОС из 3.4: сохраните state.cart через writeCartSnapshot().
+  render(state);
+  announce(message);
 }
 
-function resetDetails() {
-  detailsRequestController?.abort();
-  detailsRequestController = null;
-
-  setDetailsState({
-    status: "idle",
-    selectedId: null,
-    data: null,
-    error: null,
-  });
+function handleSearchInput() {
+  // TODO: прочитайте форму, обновите filters и URL через replaceState(),
+  // отмените выполняющийся запрос и вызовите debouncedReloadCatalog().
+  const event = "input";
+  console.log("Событие поиска:", event, readCatalogOptions());
 }
 
-async function loadEvents() {
-  listRequestController?.abort();
-  resetDetails();
-
-  const controller = new AbortController();
-  listRequestController = controller;
-
-  setListState({
-    status: "loading",
-    items: [],
-    error: null,
-  });
-
-  try {
-    const items = await getEvents({
-      scenario: ui.eventsScenario.value,
-      signal: controller.signal,
-    });
-
-    if (listRequestController !== controller) {
-      return;
-    }
-
-    console.log("Полученная афиша:", items);
-
-    setListState({
-      status: items.length === 0 ? "empty" : "success",
-      items,
-      error: null,
-    });
-  } catch (error) {
-    if (isAbortError(error)) {
-      console.log("Запрос афиши отменён.");
-      return;
-    }
-
-    if (listRequestController !== controller) {
-      return;
-    }
-
-    console.error("Ошибка загрузки афиши:", error);
-
-    setListState({
-      status: "error",
-      items: [],
-      error: getErrorMessage(error),
-    });
-  } finally {
-    if (listRequestController === controller) {
-      listRequestController = null;
-    }
-  }
+// ПЕРЕНОС из 3.4: handleDiscreteFilterChange() — без изменений.
+function handleDiscreteFilterChange() {
+  throw new Error("Перенесите handleDiscreteFilterChange() из задания 3.4");
 }
 
-async function selectEvent(eventId) {
-  // TODO: реализуйте lifecycle запроса подробностей по образцу loadEvents().
-  // 1. отмените предыдущий запрос подробностей;
-  // 2. создайте новый AbortController;
-  // 3. включите status: "loading" и сохраните selectedId;
-  // 4. вызовите getEventDetails();
-  // 5. после await убедитесь, что ответ всё ещё относится к текущему запросу;
-  // 6. выберите status: "success" или "empty";
-  // 7. AbortError не показывайте как ошибку;
-  // 8. в finally освободите только актуальный controller.
-  console.log("Выбрано событие:", eventId);
-  console.log("Сценарий подробностей:", ui.detailsScenario.value);
-
-  detailsRequestController?.abort();
-
-  const controller = new AbortController();
-  detailsRequestController = controller;
-
-  setDetailsState({
-    status: "loading",
-    selectedId: eventId,
-    data: null,
-    error: null,
-  });
-
-  try {
-    const details = await getEventDetails(eventId, {
-      scenario: ui.detailsScenario.value,
-      signal: controller.signal,
-    });
-
-    if (detailsRequestController !== controller) {
-      return;
-    }
-
-    console.log("Подробности события:", details);
-
-    setDetailsState({
-      status: details.sessions.length === 0 ? "empty" : "success",
-      selectedId: eventId,
-      data: details,
-      error: null,
-    });
-  } catch (error) {
-    if (isAbortError(error)) {
-      console.log("Запрос подробностей отменён.");
-      return;
-    }
-
-    if (detailsRequestController !== controller) {
-      return;
-    }
-
-    console.error("Ошибка загрузки подробностей:", error);
-
-    setDetailsState({
-      status: "error",
-      selectedId: eventId,
-      data: null,
-      error: getErrorMessage(error),
-    });
-  } finally {
-    if (detailsRequestController === controller) {
-      detailsRequestController = null;
-    }
-  }
+// ПЕРЕНОС из 3.4: handleResetFilters() — форма теперь ui.filtersForm.
+function handleResetFilters() {
+  throw new Error("Перенесите handleResetFilters() из задания 3.4");
 }
 
-function handleEventListClick(event) {
-  const eventButton = event.target.closest("[data-event-id]");
+// ПЕРЕНОС из 3.4: handlePopState() — вместо render() загрузите каталог заново (TASK.md, шаг 0).
+function handlePopState() {
+  throw new Error("Перенесите handlePopState() из задания 3.4");
+}
 
-  if (!eventButton || !ui.eventsList.contains(eventButton)) {
+function handleLoadMore() {
+  // TODO: проверьте hasNextPage и isLoadingMore,
+  // затем вызовите loadCatalog({ mode: "append" }).
+  console.log("Пагинация:", state.catalog);
+}
+
+// ПЕРЕНОС из 3.4: handleCatalogClick() — товар ищется в state.catalog.items.
+function handleCatalogClick(event) {
+  throw new Error("Перенесите handleCatalogClick() из задания 3.4");
+}
+
+// ПЕРЕНОС из 3.4: handleCartClick() — без изменений.
+function handleCartClick(event) {
+  throw new Error("Перенесите handleCartClick() из задания 3.4");
+}
+
+// ПЕРЕНОС из 3.4: handlePromoSubmit() — форма теперь ui.promoForm.
+function handlePromoSubmit(event) {
+  throw new Error("Перенесите handlePromoSubmit() из задания 3.4");
+}
+
+// ПЕРЕНОС из 3.4: handleClearCart() — форма теперь ui.promoForm.
+function handleClearCart() {
+  throw new Error("Перенесите handleClearCart() из задания 3.4");
+}
+
+function handleScenarioChange() {
+  state = {
+    ...state,
+    scenario: ui.apiScenario.value,
+  };
+  loadCatalog({ mode: "replace" });
+}
+
+async function restoreCart() {
+  const snapshot = readCartSnapshot();
+  const ids = snapshot.items.map((item) => item.productId);
+
+  if (ids.length === 0) {
+    state = {
+      ...state,
+      cart: { items: [], promoCode: snapshot.promoCode },
+      cartStatus: "success",
+    };
+    render(state);
     return;
   }
 
-  const eventId = Number(eventButton.dataset.eventId);
-  selectEvent(eventId);
-}
+  try {
+    const result = await getProductsByIds(ids);
+    const cart = hydrateCart(snapshot, result.items);
 
-function retryDetails() {
-  if (state.details.selectedId === null) {
-    return;
+    state = {
+      ...state,
+      cart,
+      cartStatus: "success",
+    };
+    writeCartSnapshot(cart);
+  } catch (error) {
+    console.error("Не удалось восстановить корзину:", error);
+    state = {
+      ...state,
+      cart: { items: [], promoCode: null },
+      cartStatus: "error",
+    };
   }
 
-  selectEvent(state.details.selectedId);
+  render(state);
 }
 
-ui.eventsList.addEventListener("click", handleEventListClick);
-ui.reloadEvents.addEventListener("click", loadEvents);
-ui.eventsRetry.addEventListener("click", loadEvents);
-ui.detailsRetry.addEventListener("click", retryDetails);
-ui.eventsScenario.addEventListener("change", loadEvents);
-ui.detailsScenario.addEventListener("change", () => {
-  if (state.details.selectedId !== null) {
-    selectEvent(state.details.selectedId);
+async function loadCategories() {
+  try {
+    const categories = await getCategories();
+    availableCategories = categories.map((category) => category.value);
+    renderCategoryOptions(categories);
+  } catch (error) {
+    console.error("Не удалось получить категории:", error);
+    const fallbackCategories = Object.entries(CATEGORY_META).map(
+      ([value, meta]) => ({
+        value,
+        label: meta.label,
+        icon: meta.icon,
+        count: 0,
+      }),
+    );
+    availableCategories = [...AVAILABLE_CATEGORIES];
+    renderCategoryOptions(fallbackCategories);
   }
-});
+}
 
-renderApp(state);
-loadEvents();
+async function bootstrap() {
+  render(state);
+  await loadCategories();
+
+  state = {
+    ...state,
+    filters: readFiltersFromUrl(
+      new URL(window.location.href),
+      availableCategories,
+    ),
+  };
+  syncFilterControls(state.filters);
+  render(state);
+
+  restoreCart();
+  loadCatalog({ mode: "replace" });
+}
+
+ui.filtersForm.addEventListener("submit", (event) => event.preventDefault());
+ui.search.addEventListener("input", handleSearchInput);
+ui.category.addEventListener("change", handleDiscreteFilterChange);
+ui.onlyInStock.addEventListener("change", handleDiscreteFilterChange);
+ui.sort.addEventListener("change", handleDiscreteFilterChange);
+ui.resetFilters.addEventListener("click", handleResetFilters);
+// ПЕРЕНОС из 3.4: четыре listeners каталога, корзины, промокода и очистки.
+// Форма промокода теперь ui.promoForm.
+ui.catalogRetry.addEventListener("click", () => loadCatalog({ mode: "replace" }));
+ui.loadMore.addEventListener("click", handleLoadMore);
+ui.loadMoreRetry.addEventListener("click", handleLoadMore);
+ui.apiScenario.addEventListener("change", handleScenarioChange);
+window.addEventListener("popstate", handlePopState);
+
+bootstrap();

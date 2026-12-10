@@ -2,274 +2,455 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Учебный асинхронный интерфейс Frontend Pulse"
+      content="Учебный удалённый каталог: fetch, debounce, AbortController и пагинация"
     />
-    <title>Frontend Pulse — события 2026</title>
+    <title>DeskLab Remote — каталог из API</title>
     <link rel="stylesheet" href="./css/base.css" />
     <script type="module" src="./src/app.js"></script>
   </head>
   <body>
-    <div class="page-shell">
-      <header class="site-header">
-        <a class="brand" href="/" aria-label="Frontend Pulse, главная">
-          <span class="brand__mark" aria-hidden="true">FP</span>
-          <span>
-            <strong>Frontend Pulse</strong>
-            <small>events / 2026</small>
-          </span>
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a class="brand" href="/" aria-label="DeskLab Remote — на главную">
+          <span class="brand__mark" aria-hidden="true">D</span>
+          <span>DeskLab <small>Remote</small></span>
         </a>
 
-        <div class="header-note">
-          <span class="header-note__dot" aria-hidden="true"></span>
-          Учебный API работает локально
+        <div class="header-meta">
+          <span class="module-label">Browser practice · 3.6</span>
+          <span class="header-cart" aria-label="Товаров в корзине">
+            <span aria-hidden="true">⌑</span>
+            <span id="header-cart-count">—</span>
+          </span>
         </div>
-      </header>
+      </div>
+    </header>
 
-      <main class="main-content">
-        <section class="hero" aria-labelledby="page-title">
-          <div>
-            <p class="eyebrow">Frontend-события осени</p>
-            <h1 id="page-title">Выберите событие и изучите программу</h1>
-            <p class="hero__description">
-              Интерфейс получает афишу и подробности отдельными запросами.
-              Состояния загрузки, ошибки и отмена запросов — часть пользовательского
-              опыта, а не только детали кода.
+    <main>
+      <section class="hero">
+        <div class="container hero__inner">
+          <div class="hero__content">
+            <p class="eyebrow">HTTP становится источником данных</p>
+            <h1 class="hero__title">Загрузите каталог частями</h1>
+            <p class="hero__text">
+              Поиск, фильтры и сортировка теперь формируют сетевой запрос.
+              Интерфейс должен переживать задержки, ошибки, быстрый ввод и
+              догрузку следующей страницы.
             </p>
           </div>
+          <div class="hero__badge" aria-label="API каталога">
+            <span class="hero__badge-dot" aria-hidden="true"></span>
+            GET /api/products
+          </div>
+        </div>
+      </section>
 
-          <dl class="hero-stats" aria-label="О проекте">
-            <div>
-              <dt>2</dt>
-              <dd>независимых запроса</dd>
+      <section class="persistence-section" aria-labelledby="network-title">
+        <div class="container">
+          <div class="persistence-card network-card">
+            <div class="persistence-card__copy">
+              <p class="section-kicker">Сеть — внешняя граница</p>
+              <h2 class="section-title" id="network-title">
+                Интерфейс больше не знает весь каталог заранее
+              </h2>
+              <p class="persistence-card__text">
+                URL хранит пользовательские фильтры, API выполняет выборку, а
+                браузер отображает только уже полученные страницы.
+              </p>
             </div>
-            <div>
-              <dt>5</dt>
-              <dd>состояний интерфейса</dd>
-            </div>
-            <div>
-              <dt>1</dt>
-              <dd>актуальный результат</dd>
-            </div>
-          </dl>
-        </section>
 
-        <div class="workspace" id="workspace">
-          <section
-            class="panel events-panel"
-            aria-labelledby="events-title"
-            aria-busy="false"
-            id="events-region"
-          >
-            <div class="panel__header">
-              <div>
-                <p class="panel__kicker">Афиша</p>
-                <h2 id="events-title">Ближайшие события</h2>
+            <dl class="persistence-card__facts network-facts">
+              <div class="persistence-card__fact">
+                <dt>Текущий запрос</dt>
+                <dd><code id="request-path">ещё не выполнялся</code></dd>
               </div>
-              <button class="icon-button" type="button" id="reload-events">
-                <span aria-hidden="true">↻</span>
-                <span class="visually-hidden">Перезагрузить афишу</span>
+              <div class="persistence-card__fact">
+                <dt>Состояние сети</dt>
+                <dd id="network-status">ожидание</dd>
+              </div>
+              <div class="persistence-card__fact">
+                <dt>Загружено</dt>
+                <dd id="loaded-status">0 из 0</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="controls-section" aria-labelledby="filters-title">
+        <div class="container">
+          <div class="controls-card">
+            <div class="controls-card__heading">
+              <div>
+                <p class="section-kicker">Параметры HTTP-запроса</p>
+                <h2 class="section-title" id="filters-title">
+                  Найдите устройство на сервере
+                </h2>
+              </div>
+              <button class="reset-button" id="reset-filters" type="button">
+                Сбросить фильтры
               </button>
             </div>
 
-            <div class="state-card state-card--loading" id="events-loading" hidden>
-              <div class="spinner" aria-hidden="true"></div>
-              <div>
-                <strong>Загружаем афишу</strong>
-                <p>Получаем доступные события с учебного API.</p>
+            <form class="filters" id="catalog-filters" role="search">
+              <div class="form-field form-field--search">
+                <label class="form-field__label" for="catalog-query">Поиск</label>
+                <div class="search-control">
+                  <svg
+                    class="search-control__icon"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="m21 21-4.35-4.35m2.35-5.15a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                  <input
+                    class="form-control form-control--search"
+                    id="catalog-query"
+                    name="query"
+                    type="search"
+                    autocomplete="off"
+                    placeholder="Например, wireless usb-c"
+                  />
+                </div>
               </div>
+
+              <div class="form-field">
+                <label class="form-field__label" for="catalog-category">
+                  Категория
+                </label>
+                <select
+                  class="form-control"
+                  id="catalog-category"
+                  name="category"
+                >
+                  <option value="all">Все категории</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label class="form-field__label" for="catalog-sort">
+                  Сортировка
+                </label>
+                <select class="form-control" id="catalog-sort" name="sort">
+                  <option value="default">По умолчанию</option>
+                  <option value="price-asc">Сначала дешевле</option>
+                  <option value="price-desc">Сначала дороже</option>
+                  <option value="rating-desc">По рейтингу</option>
+                  <option value="title-asc">По названию</option>
+                </select>
+              </div>
+
+              <label class="stock-filter" for="only-in-stock">
+                <input
+                  class="stock-filter__control"
+                  id="only-in-stock"
+                  name="onlyInStock"
+                  type="checkbox"
+                  value="true"
+                />
+                <span class="stock-filter__switch" aria-hidden="true"></span>
+                <span>
+                  <span class="stock-filter__title">Только в наличии</span>
+                  <span class="stock-filter__hint">Передать stock=1</span>
+                </span>
+              </label>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section class="shop-section" aria-labelledby="catalog-title">
+        <div class="container shop-layout">
+          <div class="catalog-column">
+            <div class="catalog-heading">
+              <div>
+                <p class="section-kicker">Удалённая подборка</p>
+                <h2 class="section-title" id="catalog-title">
+                  Товары для рабочего места
+                </h2>
+              </div>
+
+              <dl class="catalog-summary" role="status" aria-live="polite">
+                <div class="catalog-summary__item">
+                  <dt>Найдено</dt>
+                  <dd id="summary-count">—</dd>
+                </div>
+                <div class="catalog-summary__item">
+                  <dt>Загружено</dt>
+                  <dd id="summary-loaded">—</dd>
+                </div>
+                <div class="catalog-summary__item">
+                  <dt>Рейтинг</dt>
+                  <dd id="summary-rating">—</dd>
+                </div>
+              </dl>
             </div>
 
-            <div class="state-card state-card--error" id="events-error" role="alert" hidden>
-              <span class="state-card__icon" aria-hidden="true">!</span>
-              <div>
-                <strong>Не удалось загрузить события</strong>
-                <p id="events-error-message">Попробуйте ещё раз.</p>
-                <button class="button button--secondary" type="button" id="events-retry">
-                  Повторить запрос
+            <section
+              class="catalog-runtime"
+              id="catalog-runtime"
+              aria-live="polite"
+              aria-busy="false"
+            >
+              <div class="runtime-state runtime-state--idle" id="catalog-idle">
+                <span class="runtime-state__icon" aria-hidden="true">↗</span>
+                <h3>Подключите загрузку каталога</h3>
+                <p>
+                  Реализуйте API-функции, debounce и lifecycle запроса в
+                  <code>src/app.js</code>.
+                </p>
+              </div>
+
+              <div class="catalog-skeleton" id="catalog-loading" hidden>
+                <article class="skeleton-card" aria-hidden="true"></article>
+                <article class="skeleton-card" aria-hidden="true"></article>
+                <article class="skeleton-card" aria-hidden="true"></article>
+                <article class="skeleton-card" aria-hidden="true"></article>
+                <article class="skeleton-card" aria-hidden="true"></article>
+                <article class="skeleton-card" aria-hidden="true"></article>
+                <p class="visually-hidden">Каталог загружается</p>
+              </div>
+
+              <div class="runtime-state runtime-state--error" id="catalog-error" role="alert" hidden>
+                <span class="runtime-state__icon" aria-hidden="true">×</span>
+                <h3>Каталог получить не удалось</h3>
+                <p id="catalog-error-message">Попробуйте повторить запрос.</p>
+                <button class="primary-button" id="catalog-retry" type="button">
+                  Повторить загрузку
                 </button>
               </div>
-            </div>
 
-            <div class="state-card" id="events-empty" hidden>
-              <span class="state-card__icon" aria-hidden="true">○</span>
+              <div class="empty-state" id="empty-state" hidden>
+                <span class="empty-state__icon" aria-hidden="true">⌕</span>
+                <h3 class="empty-state__title">Ничего не найдено</h3>
+                <p class="empty-state__text">
+                  Измените поисковый запрос, категорию или отключите фильтр
+                  наличия.
+                </p>
+              </div>
+
+              <div class="catalog-grid" id="catalog-grid" hidden></div>
+
+              <div class="pagination-panel" id="pagination-panel" hidden>
+                <p id="pagination-caption">Загружена первая страница.</p>
+                <button class="load-more-button" id="load-more" type="button">
+                  <span data-field="label">Загрузить ещё</span>
+                  <span class="button-spinner" data-field="spinner" aria-hidden="true" hidden></span>
+                </button>
+              </div>
+
+              <div class="load-more-error" id="load-more-error" role="alert" hidden>
+                <p id="load-more-error-message">
+                  Следующую страницу загрузить не удалось.
+                </p>
+                <button class="text-button" id="load-more-retry" type="button">
+                  Повторить догрузку
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <aside class="cart-panel" aria-labelledby="cart-title">
+            <div class="cart-panel__heading">
               <div>
-                <strong>Новых событий пока нет</strong>
-                <p>Измените сценарий API или повторите запрос позднее.</p>
+                <p class="section-kicker">Локальное состояние</p>
+                <h2 class="cart-panel__title" id="cart-title">Корзина</h2>
               </div>
+              <span class="cart-panel__count">
+                <strong id="cart-items-count">—</strong>
+                <span>шт.</span>
+              </span>
             </div>
 
-            <div class="events-list" id="events-list" hidden></div>
-          </section>
+            <p class="cart-restore-status" id="cart-restore-status" role="status">
+              Восстанавливаем сохранённые товары…
+            </p>
 
-          <section
-            class="panel details-panel"
-            aria-labelledby="details-panel-title"
-            aria-busy="false"
-            id="details-region"
-          >
-            <h2 class="visually-hidden" id="details-panel-title">
-              Подробности выбранного события
-            </h2>
+            <div class="cart-empty" id="cart-empty" hidden>
+              <span class="cart-empty__icon" aria-hidden="true">⌑</span>
+              <h3>Корзина пуста</h3>
+              <p>Добавьте устройство из загруженного каталога.</p>
+            </div>
 
-            <div class="details-idle" id="details-idle">
-              <span class="details-idle__mark" aria-hidden="true">↗</span>
-              <p class="panel__kicker">Программа</p>
-              <h3>Выберите событие слева</h3>
-              <p>
-                После выбора браузер отправит отдельный запрос и покажет программу,
-                спикеров и формат встречи.
+            <ul class="cart-list" id="cart-list" aria-label="Позиции корзины"></ul>
+
+            <form class="promo-form" id="promo-form">
+              <label class="promo-form__label" for="promo-code">Промокод</label>
+              <div class="promo-form__control">
+                <input
+                  class="promo-form__input"
+                  id="promo-code"
+                  name="promoCode"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="STUDENT10"
+                />
+                <button class="promo-form__button" type="submit">Применить</button>
+              </div>
+              <p class="promo-form__current" id="promo-current">
+                Доступны STUDENT10 и SALE20
               </p>
-            </div>
+              <p class="promo-form__message" id="promo-message" aria-live="polite"></p>
+            </form>
 
-            <div class="details-loading" id="details-loading" hidden>
-              <div class="details-skeleton details-skeleton--title"></div>
-              <div class="details-skeleton details-skeleton--wide"></div>
-              <div class="details-skeleton details-skeleton--medium"></div>
-              <div class="details-skeleton-grid">
-                <div class="details-skeleton details-skeleton--card"></div>
-                <div class="details-skeleton details-skeleton--card"></div>
-                <div class="details-skeleton details-skeleton--card"></div>
+            <dl class="cart-totals">
+              <div class="cart-totals__row">
+                <dt>Товары</dt>
+                <dd id="cart-subtotal">—</dd>
               </div>
-              <p class="loading-caption">Загружаем программу события…</p>
-            </div>
-
-            <div class="details-error" id="details-error" role="alert" hidden>
-              <span class="details-error__mark" aria-hidden="true">×</span>
-              <p class="panel__kicker">Ошибка запроса</p>
-              <h3>Программу получить не удалось</h3>
-              <p id="details-error-message">Попробуйте повторить запрос.</p>
-              <button class="button" type="button" id="details-retry">
-                Повторить загрузку
-              </button>
-            </div>
-
-            <div class="details-empty" id="details-empty" hidden>
-              <span class="details-empty__mark" aria-hidden="true">…</span>
-              <p class="panel__kicker">Программа формируется</p>
-              <h3 id="details-empty-title">Расписание ещё не опубликовано</h3>
-              <p>
-                Информация о событии уже доступна, но список докладов появится позже.
-              </p>
-            </div>
-
-            <article class="event-details" id="event-details" hidden>
-              <div class="event-details__topline">
-                <span class="event-details__icon" id="details-icon" aria-hidden="true"></span>
-                <span class="event-details__track" id="details-track"></span>
+              <div
+                class="cart-totals__row cart-totals__row--discount"
+                id="cart-discount-row"
+                hidden
+              >
+                <dt>Скидка</dt>
+                <dd id="cart-discount">—</dd>
               </div>
+              <div class="cart-totals__row cart-totals__row--total">
+                <dt>Итого</dt>
+                <dd id="cart-total">—</dd>
+              </div>
+            </dl>
 
-              <h3 id="details-title"></h3>
-              <p class="event-details__description" id="details-description"></p>
+            <button class="clear-cart-button" id="clear-cart" type="button">
+              Очистить корзину
+            </button>
+          </aside>
+        </div>
+      </section>
 
-              <ul class="meta-list" aria-label="Параметры события">
-                <li>
-                  <span aria-hidden="true">◷</span>
-                  <span id="details-date"></span>
-                </li>
-                <li>
-                  <span aria-hidden="true">⌖</span>
-                  <span id="details-city"></span>
-                </li>
-                <li>
-                  <span aria-hidden="true">◇</span>
-                  <span id="details-format"></span>
-                </li>
-                <li>
-                  <span aria-hidden="true">↗</span>
-                  <span id="details-level"></span>
-                </li>
-              </ul>
+      <section class="api-lab-section">
+        <div class="container">
+          <details class="api-lab">
+            <summary>
+              <span>Панель проверки API</span>
+              <small>normal / slow / error / next-error</small>
+            </summary>
+            <div class="api-lab__content">
+              <label class="api-lab__field">
+                <span>Сценарий каталога</span>
+                <select id="api-scenario">
+                  <option value="normal">normal — обычные ответы</option>
+                  <option value="slow">slow — задержки и гонки</option>
+                  <option value="error">error — HTTP 503</option>
+                  <option value="next-error">next-error — ошибка со второй страницы</option>
+                </select>
+              </label>
+              <div class="api-lab__note">
+                <strong>Проверка debounce:</strong> выберите <code>slow</code> и
+                быстро напечатайте несколько символов. В Network должен остаться
+                только актуальный запрос, а последний результат должен
+                соответствовать полю поиска.
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
 
-              <section class="speakers" aria-labelledby="speakers-title">
-                <p class="section-label" id="speakers-title">Спикеры</p>
-                <ul id="details-speakers"></ul>
-              </section>
-
-              <section class="schedule" aria-labelledby="schedule-title">
-                <div class="schedule__header">
-                  <p class="section-label" id="schedule-title">Программа</p>
-                  <span id="sessions-count"></span>
-                </div>
-                <ol id="details-sessions"></ol>
-              </section>
-            </article>
-          </section>
+    <template id="product-card-template">
+      <article class="product-card">
+        <div class="product-card__visual" data-field="visual">
+          <span class="product-card__icon" data-field="icon" aria-hidden="true"></span>
+          <span class="product-card__brand" data-field="brand"></span>
         </div>
 
-        <details class="api-lab">
-          <summary>
-            <span>Панель проверки API</span>
-            <small>normal / slow / empty / error</small>
-          </summary>
+        <div class="product-card__body">
+          <p class="product-card__category" data-field="category"></p>
+          <h3 class="product-card__title" data-field="title"></h3>
+          <p class="product-card__description" data-field="description"></p>
 
-          <div class="api-lab__content">
-            <label>
-              <span>Сценарий списка</span>
-              <select id="events-scenario">
-                <option value="normal">normal — обычный ответ</option>
-                <option value="slow">slow — медленный ответ</option>
-                <option value="empty">empty — пустой список</option>
-                <option value="error">error — HTTP 503</option>
-              </select>
-            </label>
+          <ul
+            class="product-card__tags"
+            data-field="tags"
+            aria-label="Характеристики"
+          ></ul>
 
-            <label>
-              <span>Сценарий подробностей</span>
-              <select id="details-scenario">
-                <option value="normal">normal — обычный ответ</option>
-                <option value="slow">slow — медленные ответы</option>
-                <option value="empty">empty — без докладов</option>
-                <option value="error">error — HTTP 502</option>
-              </select>
-            </label>
-
-            <div class="api-lab__note">
-              <strong>Проверка гонки:</strong>
-              выберите <code>slow</code>, нажмите первое событие и сразу второе.
-              В интерфейсе должны остаться подробности последнего выбора.
-            </div>
+          <div class="product-card__meta">
+            <span class="product-card__rating">
+              <span aria-hidden="true">★</span>
+              <span data-field="rating"></span>
+            </span>
+            <span class="product-card__stock" data-field="stock"></span>
           </div>
-        </details>
-      </main>
 
-      <footer class="site-footer">
-        <p>Frontend Pulse · учебный проект browser module</p>
-        <p id="request-status" role="status" aria-live="polite"></p>
-      </footer>
-    </div>
-
-    <template id="event-item-template">
-      <button class="event-item" type="button" data-event-id="">
-        <span class="event-item__icon" data-field="icon" aria-hidden="true"></span>
-        <span class="event-item__content">
-          <span class="event-item__track" data-field="track"></span>
-          <strong data-field="title"></strong>
-          <span class="event-item__description" data-field="description"></span>
-          <span class="event-item__meta">
-            <span data-field="date"></span>
-            <span aria-hidden="true">•</span>
-            <span data-field="city"></span>
-          </span>
-        </span>
-        <span class="event-item__arrow" aria-hidden="true">→</span>
-      </button>
+          <div class="product-card__footer">
+            <p class="product-card__price" data-field="price"></p>
+            <button
+              class="product-card__action"
+              type="button"
+              data-action="add-to-cart"
+            >
+              <span data-field="cart-label">В корзину</span>
+            </button>
+          </div>
+        </div>
+      </article>
     </template>
 
-    <template id="session-template">
-      <li class="session">
-        <time data-field="time"></time>
-        <div>
-          <strong data-field="title"></strong>
-          <p>
-            <span data-field="speaker"></span>
-            <span aria-hidden="true">·</span>
-            <span data-field="duration"></span>
-          </p>
+    <template id="cart-item-template">
+      <li class="cart-item">
+        <div class="cart-item__heading">
+          <div>
+            <h3 class="cart-item__title" data-field="title"></h3>
+            <p class="cart-item__unit-price" data-field="unit-price"></p>
+          </div>
+          <button class="cart-item__remove" type="button" data-action="remove-item">
+            <span aria-hidden="true">×</span>
+            <span class="visually-hidden" data-field="remove-label">Удалить товар</span>
+          </button>
+        </div>
+
+        <div class="cart-item__footer">
+          <div class="quantity-control" aria-label="Количество товара">
+            <button
+              class="quantity-control__button"
+              type="button"
+              data-action="decrease-quantity"
+              data-field="decrease-button"
+            >
+              <span aria-hidden="true">−</span>
+            </button>
+            <output class="quantity-control__value" data-field="quantity"></output>
+            <button
+              class="quantity-control__button"
+              type="button"
+              data-action="increase-quantity"
+              data-field="increase-button"
+            >
+              <span aria-hidden="true">+</span>
+            </button>
+          </div>
+
+          <strong class="cart-item__line-total" data-field="line-total"></strong>
         </div>
       </li>
     </template>
+
+    <p class="visually-hidden" id="live-status" role="status" aria-live="polite"></p>
+
+    <footer class="site-footer">
+      <div class="container site-footer__inner">
+        <p>Модуль 3 · JavaScript в браузере</p>
+        <p>Fetch · AbortController · debounce · pagination</p>
+      </div>
+    </footer>
+
+    <noscript>
+      <p class="noscript-message">
+        Для выполнения задания необходимо включить JavaScript.
+      </p>
+    </noscript>
   </body>
 </html>

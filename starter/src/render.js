@@ -1,222 +1,231 @@
-const eventItemTemplate = document.querySelector("#event-item-template");
-const sessionTemplate = document.querySelector("#session-template");
+import { CATEGORY_META } from "./catalog-meta.js";
+import { getCartSummary } from "./cart.js";
+
+const moneyFormatter = new Intl.NumberFormat("ru-RU", {
+  style: "currency",
+  currency: "RUB",
+  maximumFractionDigits: 0,
+});
+
+const filtersForm = document.querySelector("#catalog-filters");
+const productTemplate = document.querySelector("#product-card-template");
+const cartItemTemplate = document.querySelector("#cart-item-template");
 
 export const ui = {
-  eventsRegion: document.querySelector("#events-region"),
-  eventsList: document.querySelector("#events-list"),
-  eventsLoading: document.querySelector("#events-loading"),
-  eventsError: document.querySelector("#events-error"),
-  eventsErrorMessage: document.querySelector("#events-error-message"),
-  eventsEmpty: document.querySelector("#events-empty"),
-  eventsRetry: document.querySelector("#events-retry"),
-  reloadEvents: document.querySelector("#reload-events"),
-  detailsRegion: document.querySelector("#details-region"),
-  detailsIdle: document.querySelector("#details-idle"),
-  detailsLoading: document.querySelector("#details-loading"),
-  detailsError: document.querySelector("#details-error"),
-  detailsErrorMessage: document.querySelector("#details-error-message"),
-  detailsRetry: document.querySelector("#details-retry"),
-  detailsEmpty: document.querySelector("#details-empty"),
-  detailsEmptyTitle: document.querySelector("#details-empty-title"),
-  eventDetails: document.querySelector("#event-details"),
-  detailsIcon: document.querySelector("#details-icon"),
-  detailsTrack: document.querySelector("#details-track"),
-  detailsTitle: document.querySelector("#details-title"),
-  detailsDescription: document.querySelector("#details-description"),
-  detailsDate: document.querySelector("#details-date"),
-  detailsCity: document.querySelector("#details-city"),
-  detailsFormat: document.querySelector("#details-format"),
-  detailsLevel: document.querySelector("#details-level"),
-  detailsSpeakers: document.querySelector("#details-speakers"),
-  detailsSessions: document.querySelector("#details-sessions"),
-  sessionsCount: document.querySelector("#sessions-count"),
-  eventsScenario: document.querySelector("#events-scenario"),
-  detailsScenario: document.querySelector("#details-scenario"),
-  requestStatus: document.querySelector("#request-status"),
+  filtersForm,
+  promoForm: document.querySelector("#promo-form"),
+  search: document.querySelector("#catalog-query"),
+  category: document.querySelector("#catalog-category"),
+  onlyInStock: document.querySelector("#only-in-stock"),
+  sort: document.querySelector("#catalog-sort"),
+  resetFilters: document.querySelector("#reset-filters"),
+  requestPath: document.querySelector("#request-path"),
+  networkStatus: document.querySelector("#network-status"),
+  loadedStatus: document.querySelector("#loaded-status"),
+  catalogRuntime: document.querySelector("#catalog-runtime"),
+  catalogIdle: document.querySelector("#catalog-idle"),
+  catalogLoading: document.querySelector("#catalog-loading"),
+  catalogError: document.querySelector("#catalog-error"),
+  catalogErrorMessage: document.querySelector("#catalog-error-message"),
+  catalogRetry: document.querySelector("#catalog-retry"),
+  catalogEmpty: document.querySelector("#empty-state"),
+  grid: document.querySelector("#catalog-grid"),
+  catalogCount: document.querySelector("#summary-count"),
+  catalogLoaded: document.querySelector("#summary-loaded"),
+  catalogRating: document.querySelector("#summary-rating"),
+  paginationPanel: document.querySelector("#pagination-panel"),
+  paginationCaption: document.querySelector("#pagination-caption"),
+  loadMore: document.querySelector("#load-more"),
+  loadMoreLabel: document.querySelector('#load-more [data-field="label"]'),
+  loadMoreSpinner: document.querySelector('#load-more [data-field="spinner"]'),
+  loadMoreError: document.querySelector("#load-more-error"),
+  loadMoreErrorMessage: document.querySelector("#load-more-error-message"),
+  loadMoreRetry: document.querySelector("#load-more-retry"),
+  headerCartCount: document.querySelector("#header-cart-count"),
+  cartItemsCount: document.querySelector("#cart-items-count"),
+  cartRestoreStatus: document.querySelector("#cart-restore-status"),
+  cartList: document.querySelector("#cart-list"),
+  cartEmpty: document.querySelector("#cart-empty"),
+  cartSubtotal: document.querySelector("#cart-subtotal"),
+  cartDiscountRow: document.querySelector("#cart-discount-row"),
+  cartDiscount: document.querySelector("#cart-discount"),
+  cartTotal: document.querySelector("#cart-total"),
+  promoCurrent: document.querySelector("#promo-current"),
+  promoMessage: document.querySelector("#promo-message"),
+  clearCart: document.querySelector("#clear-cart"),
+  apiScenario: document.querySelector("#api-scenario"),
+  liveStatus: document.querySelector("#live-status"),
 };
 
-let previousAnnouncement = "";
+function formatMoney(value) {
+  return moneyFormatter.format(value);
+}
 
-function setOnlyVisible(elements, visibleElement) {
-  elements.forEach((element) => {
-    element.hidden = element !== visibleElement;
+export function renderCategoryOptions(categories) {
+  const previousValue = ui.category.value;
+  const dynamicOptions = categories.map((category) => {
+    const option = document.createElement("option");
+    option.value = category.value;
+    option.textContent = `${category.label} · ${category.count}`;
+    return option;
   });
-}
 
-function createEventItem(eventItem, selectedEventId) {
-  const button = eventItemTemplate.content.firstElementChild.cloneNode(true);
-  const fields = {
-    icon: button.querySelector('[data-field="icon"]'),
-    track: button.querySelector('[data-field="track"]'),
-    title: button.querySelector('[data-field="title"]'),
-    description: button.querySelector('[data-field="description"]'),
-    date: button.querySelector('[data-field="date"]'),
-    city: button.querySelector('[data-field="city"]'),
-  };
-
-  button.dataset.eventId = String(eventItem.id);
-  button.dataset.accent = eventItem.accent;
-  button.setAttribute("aria-pressed", String(eventItem.id === selectedEventId));
-  fields.icon.textContent = eventItem.icon;
-  fields.track.textContent = eventItem.track;
-  fields.title.textContent = eventItem.title;
-  fields.description.textContent = eventItem.shortDescription;
-  fields.date.textContent = eventItem.date;
-  fields.city.textContent = eventItem.city;
-
-  return button;
-}
-
-function renderList(listState, selectedEventId) {
-  const stateElements = [
-    ui.eventsLoading,
-    ui.eventsError,
-    ui.eventsEmpty,
-    ui.eventsList,
-  ];
-
-  ui.eventsRegion.setAttribute(
-    "aria-busy",
-    String(listState.status === "loading"),
+  ui.category.replaceChildren(
+    Object.assign(document.createElement("option"), {
+      value: "all",
+      textContent: "Все категории",
+    }),
+    ...dynamicOptions,
   );
 
-  if (listState.status === "loading") {
-    setOnlyVisible(stateElements, ui.eventsLoading);
-    return;
-  }
-
-  if (listState.status === "error") {
-    ui.eventsErrorMessage.textContent = listState.error;
-    setOnlyVisible(stateElements, ui.eventsError);
-    return;
-  }
-
-  if (listState.status === "empty") {
-    ui.eventsList.replaceChildren();
-    setOnlyVisible(stateElements, ui.eventsEmpty);
-    return;
-  }
-
-  if (listState.status === "success") {
-    const buttons = listState.items.map((item) =>
-      createEventItem(item, selectedEventId),
-    );
-    ui.eventsList.replaceChildren(...buttons);
-    setOnlyVisible(stateElements, ui.eventsList);
-    return;
-  }
-
-  setOnlyVisible(stateElements, null);
+  ui.category.value = categories.some(
+    (category) => category.value === previousValue,
+  )
+    ? previousValue
+    : "all";
 }
 
-function createSpeakerItem(speaker) {
+// ПЕРЕНОС из 3.4: readCatalogOptions() — добавьте export.
+export function readCatalogOptions() {
+  throw new Error("Перенесите readCatalogOptions() из задания 3.4");
+}
+
+// ПЕРЕНОС из 3.4: syncFilterControls() — добавьте export.
+export function syncFilterControls(filters) {
+  throw new Error("Перенесите syncFilterControls() из задания 3.4");
+}
+
+function createTag(tag) {
   const item = document.createElement("li");
-  item.textContent = speaker;
+  item.className = "product-card__tag";
+  item.textContent = tag;
   return item;
 }
 
-function createSessionItem(session) {
-  const item = sessionTemplate.content.firstElementChild.cloneNode(true);
-  item.querySelector('[data-field="time"]').textContent = session.time;
-  item.querySelector('[data-field="title"]').textContent = session.title;
-  item.querySelector('[data-field="speaker"]').textContent = session.speaker;
-  item.querySelector('[data-field="duration"]').textContent = session.duration;
-  return item;
+// ПЕРЕНОС из 3.4: createProductCard() — с доработкой (TASK.md, шаг 0).
+function createProductCard(product, cart) {
+  throw new Error("Перенесите createProductCard() из задания 3.4");
 }
 
-function getSessionLabel(count) {
-  const mod100 = count % 100;
-  const mod10 = count % 10;
-
-  if (mod100 >= 11 && mod100 <= 14) return `${count} докладов`;
-  if (mod10 === 1) return `${count} доклад`;
-  if (mod10 >= 2 && mod10 <= 4) return `${count} доклада`;
-  return `${count} докладов`;
+// ПЕРЕНОС из 3.4: createCartItem() — с доработкой (TASK.md, шаг 0).
+function createCartItem(cartItem) {
+  throw new Error("Перенесите createCartItem() из задания 3.4");
 }
 
-function fillDetails(details) {
-  ui.detailsIcon.textContent = details.icon;
-  ui.detailsTrack.textContent = details.track;
-  ui.detailsTitle.textContent = details.title;
-  ui.detailsDescription.textContent = details.description;
-  ui.detailsDate.textContent = `${details.date} · ${details.duration}`;
-  ui.detailsCity.textContent = details.city;
-  ui.detailsFormat.textContent = details.format;
-  ui.detailsLevel.textContent = details.level;
-  ui.detailsSpeakers.replaceChildren(
-    ...details.speakers.map(createSpeakerItem),
-  );
-  ui.detailsSessions.replaceChildren(
-    ...details.sessions.map(createSessionItem),
-  );
-  ui.sessionsCount.textContent = getSessionLabel(details.sessions.length);
+function renderNetwork(catalog) {
+  ui.requestPath.textContent = catalog.requestPath || "ещё не выполнялся";
+  ui.requestPath.title = catalog.requestPath;
+
+  if (catalog.status === "loading") {
+    ui.networkStatus.textContent = "загрузка первой страницы";
+  } else if (catalog.isLoadingMore) {
+    ui.networkStatus.textContent = "загрузка следующей страницы";
+  } else if (catalog.status === "error") {
+    ui.networkStatus.textContent = "ошибка запроса";
+  } else if (catalog.status === "empty") {
+    ui.networkStatus.textContent = "успешно · пустой результат";
+  } else if (catalog.status === "success") {
+    ui.networkStatus.textContent = "успешно";
+  } else {
+    ui.networkStatus.textContent = "ожидание";
+  }
+
+  ui.loadedStatus.textContent = `${catalog.items.length} из ${catalog.totalItems}`;
 }
 
-function renderDetails(detailsState) {
-  const stateElements = [
-    ui.detailsIdle,
-    ui.detailsLoading,
-    ui.detailsError,
-    ui.detailsEmpty,
-    ui.eventDetails,
-  ];
+// ПЕРЕНОС из 3.4: renderCatalog() — только создание карточек (TASK.md, шаг 0).
+function renderCatalog(items, cart) {
+  throw new Error("Перенесите renderCatalog() из задания 3.4");
+}
 
-  ui.detailsRegion.setAttribute(
+function renderCatalogView(catalog, cart) {
+  const isIdle = catalog.status === "idle";
+  const isLoading = catalog.status === "loading";
+  const isError = catalog.status === "error";
+  const isEmpty = catalog.status === "empty";
+  const isSuccess = catalog.status === "success";
+
+  ui.catalogRuntime.setAttribute(
     "aria-busy",
-    String(detailsState.status === "loading"),
+    String(isLoading || catalog.isLoadingMore),
   );
+  ui.catalogIdle.hidden = !isIdle;
+  ui.catalogLoading.hidden = !isLoading;
+  ui.catalogError.hidden = !isError;
+  ui.catalogEmpty.hidden = !isEmpty;
+  ui.grid.hidden = !isSuccess;
 
-  if (detailsState.status === "loading") {
-    setOnlyVisible(stateElements, ui.detailsLoading);
-    return;
+  if (isError) {
+    ui.catalogErrorMessage.textContent = catalog.error;
   }
 
-  if (detailsState.status === "error") {
-    ui.detailsErrorMessage.textContent = detailsState.error;
-    setOnlyVisible(stateElements, ui.detailsError);
-    return;
+  if (isSuccess) {
+    renderCatalog(catalog.items, cart);
+  } else if (!catalog.isLoadingMore) {
+    ui.grid.replaceChildren();
   }
 
-  if (detailsState.status === "empty") {
-    ui.detailsEmptyTitle.textContent = detailsState.data?.title
-      ? `Программа «${detailsState.data.title}» ещё не опубликована`
-      : "Расписание ещё не опубликовано";
-    setOnlyVisible(stateElements, ui.detailsEmpty);
-    return;
+  const hasCatalogData = isSuccess && catalog.totalItems > 0;
+  ui.paginationPanel.hidden = !hasCatalogData;
+
+  if (hasCatalogData) {
+    ui.paginationCaption.textContent = catalog.hasNextPage
+      ? `Загружено ${catalog.items.length} из ${catalog.totalItems}. Страница ${catalog.page} из ${catalog.totalPages}.`
+      : `Все ${catalog.totalItems} товаров загружены.`;
+    ui.loadMore.hidden = !catalog.hasNextPage;
+    ui.loadMore.disabled = catalog.isLoadingMore;
+    ui.loadMoreLabel.textContent = catalog.isLoadingMore
+      ? "Загружаем…"
+      : "Загрузить ещё";
+    ui.loadMoreSpinner.hidden = !catalog.isLoadingMore;
   }
 
-  if (detailsState.status === "success") {
-    fillDetails(detailsState.data);
-    setOnlyVisible(stateElements, ui.eventDetails);
-    return;
-  }
+  ui.loadMoreError.hidden = !catalog.loadMoreError;
+  ui.loadMoreErrorMessage.textContent =
+    catalog.loadMoreError ?? "Следующую страницу загрузить не удалось.";
 
-  setOnlyVisible(stateElements, ui.detailsIdle);
+  if (catalog.summary) {
+    ui.catalogCount.textContent = String(catalog.summary.count);
+    ui.catalogLoaded.textContent = String(catalog.items.length);
+    ui.catalogRating.textContent =
+      catalog.summary.averageRating === 0
+        ? "—"
+        : catalog.summary.averageRating.toFixed(1);
+  } else {
+    ui.catalogCount.textContent = "—";
+    ui.catalogLoaded.textContent = "—";
+    ui.catalogRating.textContent = "—";
+  }
 }
 
-function getAnnouncement(state) {
-  if (state.list.status === "loading") return "Загружается афиша событий.";
-  if (state.list.status === "error") return "Не удалось загрузить афишу.";
-  if (state.list.status === "empty") return "События не найдены.";
-  if (state.details.status === "loading") return "Загружается программа события.";
-  if (state.details.status === "error") return "Не удалось загрузить программу события.";
-  if (state.details.status === "empty") return "Программа события пока пуста.";
-  if (state.details.status === "success") {
-    return `Загружена программа: ${state.details.data.title}.`;
-  }
-  if (state.list.status === "success") {
-    return `Загружено событий: ${state.list.items.length}.`;
-  }
-  return "";
+// ПЕРЕНОС из 3.4: renderCart() — без изменений.
+function renderCart(cart) {
+  throw new Error("Перенесите renderCart() из задания 3.4");
 }
 
-export function renderApp(state) {
-  renderList(state.list, state.details.selectedId);
-  renderDetails(state.details);
-
-  const announcement = getAnnouncement(state);
-  if (announcement && announcement !== previousAnnouncement) {
-    ui.requestStatus.textContent = announcement;
-    previousAnnouncement = announcement;
+function renderCartStatus(cartStatus) {
+  if (cartStatus === "loading") {
+    ui.cartRestoreStatus.hidden = false;
+    ui.cartRestoreStatus.textContent = "Восстанавливаем сохранённые товары…";
+  } else if (cartStatus === "error") {
+    ui.cartRestoreStatus.hidden = false;
+    ui.cartRestoreStatus.textContent =
+      "Сохранённую корзину восстановить не удалось. Начата новая.";
+  } else {
+    ui.cartRestoreStatus.hidden = true;
   }
+}
+
+export function render(state) {
+  renderNetwork(state.catalog);
+  renderCatalogView(state.catalog, state.cart);
+  renderCart(state.cart);
+  renderCartStatus(state.cartStatus);
+}
+
+export function announce(message) {
+  ui.liveStatus.textContent = "";
+  requestAnimationFrame(() => {
+    ui.liveStatus.textContent = message;
+  });
 }
